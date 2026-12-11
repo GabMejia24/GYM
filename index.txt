@@ -25,7 +25,7 @@
 <div id="barra"><span id="barraTxt">Sin señal. Lo que guardes se envía al conectar.</span><button id="conectar" style="display:none">Conectar</button></div>
 <script>
   // Pega aquí el enlace /exec de tu aplicación web de Apps Script (entre las comillas).
-  var URL_EXEC = 'PEGA_AQUI_TU_URL_EXEC';
+  var URL_EXEC = 'https://script.google.com/macros/s/AKfycbwD8gSuJU17oK_LSwtiFEXrez-1Eaac8ENgwWapYUfvi76187nIUgPP8S0KUEOhDcao/exec';
 
   var marco = document.getElementById('app');
   var barra = document.getElementById('barra'), barraTxt = document.getElementById('barraTxt'), btnConectar = document.getElementById('conectar');
