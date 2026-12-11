@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Gym</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #16181B; font-family: system-ui, sans-serif; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #16181B; }
+  #barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: none; align-items: center; gap: 10px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: #24282D; color: #E9EAEC; font-size: 14px; }
+  #barra span { flex: 1; }
+  #barra button { background: #FF6B35; color: #16181B; border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: 14px; }
+  #vacio { display: none; color: #E9EAEC; padding: 40px 24px; text-align: center; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="vacio">Abre la app una vez con señal para que quede guardada en el teléfono. Después abrirá también sin señal.</div>
+<iframe id="app" allow="screen-wake-lock; autoplay"></iframe>
+<div id="barra"><span id="barraTxt">Sin señal. Lo que guardes se envía al conectar.</span><button id="conectar" style="display:none">Conectar</button></div>
+<script>
+  // Pega aquí el enlace /exec de tu aplicación web de Apps Script (entre las comillas).
+  var URL_EXEC = 'PEGA_AQUI_TU_URL_EXEC';
+
+  var marco = document.getElementById('app');
+  var barra = document.getElementById('barra'), barraTxt = document.getElementById('barraTxt'), btnConectar = document.getElementById('conectar');
+  var ocultaDesde = 0, bloqueo = null, quierePantalla = false;
+  var modo = '', espera = null, importado = false, fuenteApp = null;
+  var CLAVES = ['gym.cola', 'gym.sesion', 'gym.sesionTs', 'gym.timer', 'gym.snapshot'];
+
+  function leer(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function escribir(k, v) {
+    try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+  }
+  function hayCopia() { var s = leer('gym.snapshot'); return !!(s && s.tablas); }
+  function sinSenal() { return navigator.onLine === false; }
+
+  function abrirEnLinea() {
+    modo = 'linea'; importado = false; fuenteApp = null;
+    barra.style.display = 'none';
+    marco.src = URL_EXEC;
+    clearTimeout(espera);
+    // Si en 15 segundos la app no responde (señal muy débil), abre la copia guardada.
+    espera = setTimeout(function () { if (!importado && hayCopia()) abrirLocal('La señal está floja. Abrí tu copia guardada.'); }, 15000);
+  }
+  function abrirLocal(txt) {
+    clearTimeout(espera);
+    modo = 'local'; importado = false; fuenteApp = null;
+    marco.src = 'app.html';
+    barraTxt.textContent = txt || 'Sin señal. Lo que guardes se envía al conectar.';
+    btnConectar.style.display = sinSenal() ? 'none' : '';
+    barra.style.display = 'flex';
+  }
+  btnConectar.addEventListener('click', abrirEnLinea);
+  window.addEventListener('online', function () { if (modo === 'local') { btnConectar.style.display = ''; barraTxt.textContent = 'Volvió la señal. Toca Conectar para enviar lo pendiente.'; } });
+  window.addEventListener('offline', function () { if (modo === 'local') btnConectar.style.display = 'none'; });
+
+  function pedirPantalla() {
+    if (!quierePantalla || !('wakeLock' in navigator) || bloqueo) return;
+    navigator.wakeLock.request('screen').then(function (b) {
+      bloqueo = b;
+      b.addEventListener('release', function () { bloqueo = null; });
+    }).catch(function () {});
+  }
+  function deGoogle(origen) { return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.googleusercontent\.com$/.test(origen); }
+
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.app !== 'gym') return;
+    // Solo la app (de Google o la copia de este mismo sitio) puede hablar con esta página.
+    var propia = e.origin === location.origin;
+    if (!propia && !deGoogle(e.origin)) return;
+
+    if (!propia && modo === 'linea') {
+      // La app en línea arrancó: le paso lo que hiciste sin señal.
+      if (d.accion === 'listo') {
+        clearTimeout(espera);
+        fuenteApp = e.source;
+        e.source.postMessage({ app: 'gym-contenedor', accion: 'importar', cola: leer('gym.cola') || [], sesion: leer('gym.sesion'),
+          sesionTs: leer('gym.sesionTs') || 0, timer: leer('gym.timer') }, e.origin);
+      }
+      if (d.accion === 'importado' && e.source === fuenteApp) importado = true;
+      // Copia de seguridad para abrir sin señal la próxima vez.
+      if (d.accion === 'respaldo' && importado && e.source === fuenteApp) {
+        escribir('gym.cola', d.cola || []);
+        escribir('gym.sesion', d.sesion || null);
+        escribir('gym.sesionTs', d.sesionTs || 0);
+        escribir('gym.timer', d.timer || null);
+        if (d.snapshot && d.snapshot.tablas) escribir('gym.snapshot', d.snapshot);
+      }
+    }
+    // Versión nueva: recarga una sola vez por versión.
+    if (d.accion === 'recargar' && d.version && !propia) {
+      var clave = 'gym.recargado';
+      if (localStorage.getItem(clave) !== d.version) {
+        localStorage.setItem(clave, d.version);
+        location.reload();
+      }
+    }
+    // Mantener la pantalla encendida durante la sesión.
+    if (d.accion === 'pantalla') {
+      quierePantalla = !!d.activo;
+      if (quierePantalla) pedirPantalla();
+      else if (bloqueo) { bloqueo.release(); bloqueo = null; }
+    }
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { ocultaDesde = Date.now(); return; }
+    // Más de 30 minutos en segundo plano, con señal y sin sesión abierta: recarga para traer datos y código frescos.
+    if (ocultaDesde && Date.now() - ocultaDesde > 30 * 60 * 1000 && !sinSenal() && !quierePantalla) { location.reload(); return; }
+    pedirPantalla();
+  });
+
+  // Arranque.
+  if (sinSenal()) {
+    if (hayCopia()) abrirLocal();
+    else { marco.style.display = 'none'; document.getElementById('vacio').style.display = 'block'; }
+  } else abrirEnLinea();
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>
