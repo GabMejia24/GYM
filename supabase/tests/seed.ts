@@ -1,0 +1,61 @@
+// SEED=1 of devServer.ts: a made-up routine.
+import { randomUUID } from 'node:crypto';
+import type { PGlite } from '@electric-sql/pglite';
+
+/** Name, sets and the range of repetitions. */
+type Line = [exercise: string, sets: number, repsMin: number, repsMax: number];
+
+const SESSIONS: { name: string; days: number[]; lines: Line[] }[] = [
+  {
+    name: 'Empuje',
+    days: [1, 4],
+    lines: [
+      ['Press de banca', 4, 6, 8],
+      ['Press militar', 3, 8, 10],
+      ['Extensión de tríceps en polea', 3, 10, 15],
+    ],
+  },
+  {
+    name: 'Pierna',
+    days: [2],
+    lines: [
+      ['Sentadilla', 4, 6, 8],
+      ['Curl femoral sentado', 3, 10, 12],
+    ],
+  },
+];
+
+export async function seedDemo(db: PGlite, userId: string): Promise<void> {
+  /** Calls a function of the app as the signed-in user. */
+  async function call(name: string, ...args: unknown[]): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.query("select set_config('request.jwt.claims', $1, true)", [
+        JSON.stringify({ sub: userId, role: 'authenticated' }),
+      ]);
+      await tx.exec('set local role authenticated');
+      const placeholders = args.map((_, i) => `$${i + 1}`).join(', ');
+      await tx.query(`select public.${name}(${placeholders})`, args);
+    });
+  }
+
+  await call('ent_start');
+  const { rows: exercises } = await db.query<{ id: string; name: string }>(
+    'select id, name from public.ent_exercises where user_id = $1',
+    [userId],
+  );
+  const exercise = (name: string) => exercises.find((e) => e.name === name)!.id;
+
+  for (const { name, days, lines } of SESSIONS) {
+    const id = randomUUID();
+    const items = lines.map(([line, sets, repsMin, repsMax]) => ({
+      id: randomUUID(),
+      exercise_id: exercise(line),
+      sets,
+      reps_min: repsMin,
+      reps_max: repsMax,
+      rest_seconds: null,
+    }));
+    await call('ent_save_session', id, 0, name, false, JSON.stringify(items));
+    for (const day of days) await call('ent_set_day', day, id);
+  }
+}

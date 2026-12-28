@@ -1,0 +1,62 @@
+import type { ReactNode } from 'react';
+
+// Line icons for the navigation.
+// Each keeps its own viewBox and stroke width.
+
+interface IconDef {
+  viewBox: string;
+  strokeWidth: number;
+  body: ReactNode;
+}
+
+const ICONS = {
+  navHoy: {
+    viewBox: '0 0 24 24',
+    strokeWidth: 2,
+    body: <path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4" />,
+  },
+  navRutina: {
+    viewBox: '0 0 24 24',
+    strokeWidth: 2,
+    body: <path d="M3 12h18M6 7v10M18 7v10M9 9v6M15 9v6" />,
+  },
+  navAjustes: {
+    viewBox: '0 0 24 24',
+    strokeWidth: 2,
+    body: (
+      <>
+        <path d="M4 8h9M19 8h1M4 16h1M11 16h9" />
+        <circle cx="16" cy="8" r="2.6" />
+        <circle cx="8" cy="16" r="2.6" />
+      </>
+    ),
+  },
+} as const satisfies Record<string, IconDef>;
+
+export type IconName = keyof typeof ICONS;
+
+export const ICON_NAMES: IconName[] = Object.keys(ICONS) as IconName[];
+
+export function Icon({ name, title }: { name: IconName; title?: string }) {
+  const icon = ICONS[name];
+  const accessibility =
+    title === undefined
+      ? { 'aria-hidden': 'true' as const }
+      : { role: 'img' as const, 'aria-label': title };
+
+  return (
+    <svg
+      width="1em"
+      height="1em"
+      viewBox={icon.viewBox}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={icon.strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...accessibility}
+    >
+      {icon.body}
+    </svg>
+  );
+}

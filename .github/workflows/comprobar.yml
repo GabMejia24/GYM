@@ -1,0 +1,38 @@
+name: Comprobar cambios
+
+# The same checks as before publishing, on a pull request and before it reaches main.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comprobar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # Example values: nothing here talks to the real project.
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example
+      VITE_ALLOW_SIGNUP: 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [typecheck, 'test:app', 'test:db', build]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run ${{ matrix.task }}
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/

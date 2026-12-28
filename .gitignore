@@ -1,0 +1,23 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+# Keys, logs, database copies and local tool state
+*.pem
+*.key
+*.log
+*.sql.gz
+*.dump
+backups/
+exports/
+supabase/.temp/
+supabase/.branches/
+
+# Local working notes
+.superpowers/

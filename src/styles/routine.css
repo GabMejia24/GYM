@@ -1,0 +1,196 @@
+/* Rutina: the two views and the list of exercises. */
+
+/* The choice between Semana and Ejercicios. */
+.seg {
+  display: flex;
+  gap: 3px;
+  margin-top: 18px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--tint);
+}
+
+.seg a {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 11px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.seg a[aria-current] {
+  background: var(--tile-strong);
+  font-weight: 650;
+}
+
+.search {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
+  background: var(--sheet);
+  font-size: 1.0625rem;
+}
+
+.card.list {
+  padding-block: 4px;
+}
+
+/* A whole row that opens its exercise. */
+.pick {
+  min-height: 44px;
+  text-align: left;
+}
+
+.none {
+  padding: 14px 0;
+}
+
+.none .link {
+  padding: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* A button that unfolds what is under it. */
+.more {
+  justify-self: start;
+}
+
+/* A group that only disables what it holds, without looking like one. */
+.plain {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A session. */
+
+.back,
+.notice .go {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.back {
+  padding: 0;
+}
+
+/* The row above the list of a session, under its name. */
+.header + .day-line {
+  margin-top: 8px;
+}
+
+.what .warning {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.day-line,
+.undo,
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+/* Its room is kept, so that nothing jumps when it speaks. */
+.save-state {
+  min-height: 32px;
+  padding: 4px;
+}
+
+/* With something to say, it stays in sight while editing further down. */
+.save-state:has(p:not(:empty)) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+
+.page > .save-state {
+  margin-top: 6px;
+}
+
+.save-state + .stack {
+  margin-top: 0;
+}
+
+.items .what {
+  flex-basis: 150px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.stepper button {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--tint);
+  font-size: 1.375rem;
+}
+
+.stepper output {
+  min-width: 2.5ch;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  text-align: center;
+}
+
+.setting .stepper output {
+  min-width: 4ch;
+}
+
+[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.pair > .button {
+  flex: 1;
+}
+
+/* Buttons to choose one of a few things, one under another. */
+.choices {
+  display: grid;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--tint);
+}
+
+.choices button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-radius: 11px;
+  text-align: left;
+}
+
+.choices button[aria-pressed='true'] {
+  background: var(--tile-strong);
+  font-weight: 650;
+}
+
+.hint {
+  margin-left: 34px;
+  font-size: 0.9375rem;
+}

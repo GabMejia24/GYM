@@ -1,0 +1,66 @@
+/* Hoy: the date, the week and the session of the day. */
+
+.date {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 18px;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+/* A rest day is a hollow square; a day with a session is filled and has a dot. */
+.week i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid var(--field-border);
+  border-radius: 10px;
+}
+
+.week i.planned {
+  border-color: var(--empty);
+  background: var(--empty);
+}
+
+/* Drawn with a border, which forced colours keep. */
+.week i.planned::after {
+  content: '';
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+}
+
+.week [aria-current] i {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.week span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.week [aria-current] span {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+/* A link that looks like a button. */
+a.button {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
