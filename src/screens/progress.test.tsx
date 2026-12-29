@@ -1,3 +1,8 @@
+import { vi } from 'vitest';
+import { waitFor } from '@testing-library/react';
+import { createOutbox } from '@/offline/outbox';
+import { setOnline } from '@/test/phone';
+import type { Workout } from '@/training/types';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { App } from '@/App';
@@ -57,5 +62,32 @@ it('edits a set and confirms soft deletion',async()=>{
   expect(rest.tables.ent_workouts[0]?.discarded).toBe(false);
   fireEvent.click(screen.getByText('Borrar'));
   await screen.findByText('Aún no hay entrenos terminados.');
-  expect(rest.tables.ent_workouts).toMatchObject([{discarded:true,finished_at:date+'T09:30:00.000Z'}]);
+  await waitFor(()=>expect(rest.tables.ent_workouts).toMatchObject([{
+    discarded:true,finished_at:date+'T09:30:00.000Z',exercises:[{done:[{weight:44,rir:3}]}],
+  }]));
+  expect(screen.queryByText('Usar lo de este teléfono')).toBeNull();
+});
+
+it('shows an offline completion exactly once before and after sync',async()=>{
+  const rest=setup(0);
+  await screen.findByText(/Aquí verás tu progreso/);
+  try {
+    await setOnline(rest,false);
+    const row=visit('local');
+    const workout:Workout={id:'local',sessionId:'s',date,sessionName:'Entreno local',startedAt:at,
+      finishedAt:row.finished_at,weekPlan:['s'],feeling:null,note:'',discarded:false,
+      exercises:[{id:'slot',exerciseId:'x',perSide:true,measure:'reps',sets:1,repsMin:5,repsMax:8,
+        restSeconds:90,checkedAt:null,skipped:true,note:'',
+        done:[{id:'set',weight:40,unit:'lb',reps:8,rir:null,doneAt:at}]}]};
+    createOutbox('user-a',()=>{}).put({kind:'workout',id:workout.id,body:workout});
+    fireEvent(window,new StorageEvent('storage',{key:'entreno:out:user-a:workout:local',newValue:'changed'}));
+    expect(await screen.findByText('Entreno local')).toBeVisible();
+    expect(screen.getByText('1 de 1')).toBeVisible();
+    expect(screen.getByRole('img',{name:/40 lb/}).querySelectorAll('circle')).toHaveLength(1);
+    await setOnline(rest,true);
+    await waitFor(()=>expect(rest.tables.ent_workouts).toHaveLength(1));
+    expect(screen.getAllByText('Entreno local')).toHaveLength(1);
+  } finally {
+    vi.restoreAllMocks();
+  }
 });

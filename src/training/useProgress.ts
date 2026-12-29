@@ -28,10 +28,13 @@ export function useProgress(id:string) {
     return ()=>{active=false;};
   },[api,userId,ready,readAt,id]);
 
-  const visits = new Map(cache.visits?.map(v=>[v.id,v]));
+  const fallback = cache.history?.map(r=>r.workout) ?? [];
+  const visits = new Map((cache.visits ?? fallback).map(v=>[v.id,v]));
   const copy = cache.exercise?.id===id ? cache.exercise.rows : undefined;
   const rows:ExerciseVisit[] = [...(copy ?? [])];
-  for (const {body:w} of local.filter(isWorkout)) {
+  const pending = local.filter(isWorkout).map(doc=>doc.body);
+  // When an exercise has no chart cached, saved history can still supply its visible points.
+  for (const w of [...(copy ? [] : fallback),...pending]) {
     visits.delete(w.id);
     for (let i=rows.length-1;i>=0;i--) if(rows[i]!.id===w.id) rows.splice(i,1);
     if (!completed(w)) continue;

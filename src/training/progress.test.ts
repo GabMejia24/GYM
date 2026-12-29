@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { compareWeight, consistency, records, summary, type Best } from './progress';
+import { milestones, compareWeight, consistency, records, summary, type Best } from './progress';
 import type { Workout } from './types';
 
 function set(weight: number | null, reps = 10, unit: Best['unit'] = 'lb', measure: Best['measure'] = 'reps'): Best {
@@ -47,4 +47,14 @@ it('skips neutral weeks but a missing week breaks the streak', () => {
   const visits = [visit('2027-01-04'),visit('2027-01-11',[])];
   expect(consistency(visits,'2027-01-18').streak).toBe(1);
   expect(consistency(visits,'2027-01-25').streak).toBe(0);
+});
+
+it('recomputes achievements when a stronger visit is added between two others',()=>{
+  const visit = (id:string,weight:number) => ({
+    id, date:'2027-01-01', startedAt:'2027-01-01T12:00:00Z',
+    measure:'reps' as const, done:[set(weight)],
+  });
+  const first=visit('a',30), last=visit('c',40);
+  expect(milestones([last,first]).map(r=>r.id)).toEqual(['c']);
+  expect(milestones([last,visit('b',50),first]).map(r=>r.id)).toEqual(['b']);
 });

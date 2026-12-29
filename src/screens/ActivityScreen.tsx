@@ -20,7 +20,7 @@ export function ActivityScreen(){
   const {readAt,cardio,steps,reload}=useGym();
   const {local}=useTraining();
   const [cache,setCache]=useState(()=>loadProgress(userId));
-  const [limit,setLimit]=useState(size);
+  const [limit,setLimit]=useState(()=>Math.max(size,cache.steps?.length ?? 0,cache.cardio?.length ?? 0));
   const [more,setMore]=useState(false);
   const [state,setState]=useState<'loading'|'failed'|'ready'>('loading');
   const [entry,edit]=useState<Entry>();
@@ -29,6 +29,7 @@ export function ActivityScreen(){
   useEffect(()=>{
     let active=true;
     async function refresh(){
+      setCache(loadProgress(userId));
       setState('loading');
       if(!await ready()) throw Error();
       const cardio:Entry[]=[],steps:Day[]=[];
@@ -61,7 +62,7 @@ export function ActivityScreen(){
     }
   }
   const rows=[
-    ...[...entries.values()].map(c=>({id:c.entry.id,date:c.entry.date,
+    ...[...entries.values()].sort((a,b)=>Date.parse(b.entry.startedAt)-Date.parse(a.entry.startedAt)).map(c=>({id:c.entry.id,date:c.entry.date,
       label:activityName(c.entry.activity)+' · '+lengthText(c.entry),open:()=>edit(c)})),
     ...[...days.values()].map(d=>({id:d.date,date:d.date,label:formatNumber(d.steps)+' pasos',open:()=>pick(d)}))
   ].sort((a,b)=>b.date.localeCompare(a.date));

@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { OpenWorkout } from '@/gym/types';
 import { rememberWorkout } from './corrections';
-import { loadProgress } from '@/offline/dataCache';
+import { loadProgress, saveProgress } from '@/offline/dataCache';
 import { useAccount, useGym } from '@/gym/GymProvider';
 import { deviceId } from '@/offline/deviceStore';
 import { createOutbox, type Doc, isUnsent, type Kept } from '@/offline/outbox';
@@ -148,6 +148,19 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
           if (doc.correction) {
             seen.set(markOf(doc),readsStarted());
             refreshFinished.current=true;
+          }
+        }
+        if (doc.kind!=='workout' && answer==='saved' && await ready()) {
+          const cache=loadProgress(userId);
+          if (doc.kind==='cardio' && cache.cardio) {
+            const cardio=cache.cardio.filter(r=>r.entry.id!==doc.id);
+            if (!doc.body.deleted) cardio.push({entry:doc.body,op:doc.op});
+            saveProgress(userId,{cardio});
+          }
+          if (doc.kind==='steps' && cache.steps) {
+            const steps=cache.steps.filter(r=>r.date!==doc.id);
+            steps.push({...doc.body,version:doc.version});
+            saveProgress(userId,{steps});
           }
         }
         confirmedAt.current = readsStarted();

@@ -11,7 +11,9 @@ export function useHistory(target?:string) {
   const {api,userId,ready}=useAccount();
   const {readAt}=useGym();
   const {local}=useTraining();
-  const [history,setHistory]=useState(()=>loadProgress(userId).history);
+  // Read through the cache on the same render that retires a confirmed document.
+  // Waiting for an effect would expose the previous op to the next tap.
+  const history=loadProgress(userId).history;
   const [limit,setLimit]=useState(()=>Math.max(size,history?.length ?? 0));
   const [state,setState]=useState<'loading'|'failed'|'ready'>('loading');
   const [more,setMore]=useState(false);
@@ -19,17 +21,19 @@ export function useHistory(target?:string) {
   useEffect(()=>{
     let active=true;
     async function read(){
-      setHistory(loadProgress(userId).history);
       setState('loading');
       if (!await ready()) throw Error();
       const rows:OpenWorkout[]=[];
+      const seen=new Set<string>();
       while(active) {
         const page=await api.history(rows.at(-1)?.workout,size);
         if(!active) return;
-        rows.push(...page);
+        for (const row of page) {
+          if (!seen.has(row.workout.id)) rows.push(row);
+          seen.add(row.workout.id);
+        }
         if(page.length<size || (rows.length>=limit && (!target || rows.some(r=>r.workout.id===target)))) {
           saveProgress(userId,{history:rows});
-          setHistory(rows);
           setMore(page.length===size);
           setState('ready');
           return;

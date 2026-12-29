@@ -1,12 +1,13 @@
 import { WorkoutList } from './HistoryScreen';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useToday } from '@/gym/useToday';
 import { useGym } from '@/gym/GymProvider';
 import { formatNumber, formatWeight } from '@/gym/labels';
 import type { ExerciseVisit, Unit } from '@/gym/types';
 import { useTraining } from '@/training/TrainingProvider';
 import { useProgress } from '@/training/useProgress';
 import { isWorkout } from '@/training/documents';
-import { compareWeight, completed, consistency, estimate, offset, setsOf, type Best } from '@/training/progress';
+import { compareWeight, completed, consistency, estimate, milestones, offset, setsOf, type Best } from '@/training/progress';
 import { localDate } from '@/training/workout';
 import { toUnit } from '@/training/weights';
 import { Screen } from './Screen';
@@ -26,7 +27,7 @@ export function ProgressScreen() {
   const [selected,select] = useState('');
   const id = options.find(e=>e.id===selected)?.id ?? options[0]?.id ?? '';
   const {visits,rows,failed,copied} = useProgress(id);
-  const today = localDate(new Date());
+  const today = localDate(useToday());
   const {weeks,streak} = consistency(visits,today);
   return <Screen title="Progreso">
     {failed && <div className="card notice"><p role="status">{copied
@@ -65,6 +66,7 @@ function Chart({rows,unit,today}:{rows:ExerciseVisit[];unit:Unit;today:string}) 
   const [chosen,choose] = useState(rows.at(-1)!.measure);
   const measures = [...new Set(rows.map(r=>r.measure))];
   const measure = measures.includes(chosen) ? chosen : measures[0]!;
+  const achievements = useMemo(()=>milestones(rows.filter(r=>r.measure===measure)),[rows,measure]);
   const series = rows.filter(r=>r.measure===measure).map(r=>({
     date:r.date, sets:r.done.map(s=>({...s,exerciseId:'',measure}))
   }));
@@ -99,9 +101,19 @@ function Chart({rows,unit,today}:{rows:ExerciseVisit[];unit:Unit;today:string}) 
         {points.length>1 && <span>{short(points.at(-1)!.date)}</span>}</div>
     </>}
     <h2>Récords</h2>
+    {!achievements.length && <p className="muted">Estas son tus marcas de partida. Aún no las has superado.</p>}
     <div className="progress-line">Peso máximo <b>{max.weight?formatWeight(display(max,unit),unit):'Sin lastre'}</b></div>
     <div className="progress-line">Más {quantity[measure]} {max.weight?'con ese peso':'sin lastre'} <b>{formatNumber(reps)}</b></div>
     {measure==='reps' && !!best.weight && <div className="progress-line">Máximo estimado
       <b>{formatWeight(Math.round(toUnit(estimate(best),best.unit,unit)*2)/2,unit)}</b></div>}
+    {!!achievements.length && <details className="milestones">
+      <summary>Cuándo superaste tus marcas</summary>
+      {achievements.slice().reverse().map(({id,date,wins})=><div className="stack" key={id}>
+        <strong>{new Date(date+'T12:00').toLocaleDateString('es',{dateStyle:'long'})}</strong>
+        {wins.map(({kind,set})=><p key={kind}>{kind==='weight' ? 'Peso máximo · '+formatWeight(display(set,unit),unit)
+          : kind==='reps' ? formatNumber(set.reps)+' '+quantity[measure]+(set.weight?' con '+formatWeight(display(set,unit),unit):' sin lastre')
+          : 'Máximo estimado · '+formatWeight(Math.round(toUnit(estimate(set),set.unit,unit)*2)/2,unit)}</p>)}
+      </div>)}
+    </details>}
   </>;
 }

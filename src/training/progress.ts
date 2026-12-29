@@ -100,3 +100,17 @@ export function consistency(visits:Visit[],today:string) {
   }
   return {weeks:weeks.slice(0,8),streak};
 }
+
+/** A backfilled or corrected visit can change every record after it. */
+export function milestones(rows:import('@/gym/types').ExerciseVisit[]) {
+  const previous = new Map<string,Best>();
+  return [...rows].sort(chronological).flatMap(({id,date,measure,done})=>{
+    const current = done.map(s=>({...s,exerciseId:'',measure}));
+    const wins = records([...previous.values()],current);
+    for(const set of current) {
+      const key = [measure,set.unit,set.weight ?? 0].join('/');
+      if ((previous.get(key)?.reps ?? 0) < set.reps) previous.set(key,set);
+    }
+    return wins.length ? [{id,date,wins}] : [];
+  });
+}

@@ -52,3 +52,22 @@
   color: var(--ink);
   font-weight: 400;
 }
+select.field {
+  min-height: 44px;
+  max-width: 100%;
+}
+.progress-week i {
+  height: clamp(14px, 4vw, 22px);
+  line-height: 1;
+  border-radius: calc(var(--radius-tile) / 2);
+}
+.milestones summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.milestones > div {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  gap: 6px;
+}

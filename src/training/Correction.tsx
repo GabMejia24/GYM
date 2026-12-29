@@ -21,10 +21,10 @@ export function Correction({read}:{read:OpenWorkout}) {
   const {correct}=useTraining();
   const {exercises,settings:{unit}}=useGym();
   const navigate=useNavigate();
-  const [asking,ask]=useState(false);
+  const [asking,ask]=useState<OpenWorkout>();
   const [editing,edit]=useState(false);
   const [error,fail]=useState(false);
-  const [slot,select]=useState<{e:WorkoutExercise;exercise:Exercise;set?:DoneSet}>();
+  const [slot,select]=useState<{save:Save;e:WorkoutExercise;exercise:Exercise;set?:DoneSet}>();
   const save:Save=change=>{
     const ok=correct(w.id,read,change);
     fail(!ok);
@@ -49,10 +49,10 @@ export function Correction({read}:{read:OpenWorkout}) {
         const exercise=exercises.find(x=>x.id===e.exerciseId);
         return exercise && <section key={e.id} className="stack">
           <h2>{exercise.name}</h2>
-          {e.done.map((s,i)=><button className="button secondary" key={s.id} onClick={()=>select({e,exercise,set:s})}>
+          {e.done.map((s,i)=><button className="button secondary" key={s.id} onClick={()=>select({e,exercise,set:s,save})}>
             Serie {formatNumber(i+1)} · {lastText([s],{...exercise,measure:e.measure},unit)}
           </button>)}
-          {e.done.length<20 && <button className="link" onClick={()=>select({e,exercise})}>Añadir serie</button>}
+          {e.done.length<20 && <button className="link" onClick={()=>select({e,exercise,save})}>Añadir serie</button>}
         </section>;
       })}
     </>}
@@ -60,12 +60,13 @@ export function Correction({read}:{read:OpenWorkout}) {
       {editing?'Listo':'Corregir'}
     </button>
     {empty && <p>No quedan series, marcas ni notas. Puedes borrar el entreno.</p>}
-    <button className="link" onClick={()=>ask(true)}>Borrar entreno</button>
+    <button className="link" onClick={()=>ask(read)}>Borrar entreno</button>
     {asking && <ConfirmSheet title="¿Borrar entreno?" text="Dejará de aparecer en el historial y en tu progreso."
-      action="Borrar" onClose={()=>ask(false)} onConfirm={()=>{
-        if(save(current=>({...current,discarded:true}))) void navigate('/progreso/entrenos',{replace:true});
+      action="Borrar" onClose={()=>ask(undefined)} onConfirm={()=>{
+        if(correct(w.id,asking,current=>({...current,discarded:true}))) void navigate('/progreso/entrenos',{replace:true});
+        else fail(true);
       }}/>}
-    {slot && <EditSet {...slot} save={save} close={()=>select(undefined)}/>}
+    {slot && <EditSet {...slot} close={()=>select(undefined)}/>}
   </div>;
 }
 
