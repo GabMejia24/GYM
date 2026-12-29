@@ -20,6 +20,7 @@ import {
   checkExercise,
   uncheckExercise,
   isDone,
+  isPast,
 } from '@/training/workout';
 import { targets } from '@/training/weights';
 
@@ -688,5 +689,26 @@ describe('swapping an exercise with a note of today and no sets', () => {
     expect(swapped.exercises.map((e) => e.exerciseId)).toEqual(['press', 'dips', 'row', 'curl']);
     expect(at(swapped, 0)).toMatchObject({ id: at(w, 0).id, note: 'Banco tres', skipped: true });
     expect(at(swapped, 1)).toMatchObject({ sets: 3, note: '', skipped: false });
+  });
+});
+
+describe('a workout noted after its day', () => {
+  const at = (day: number, hours: number, ms = 0) => new Date(2027, 0, day, hours, 0, 0, ms);
+
+  it('is of the day it was done, and takes no real time', () => {
+    const w = finish(startWorkout(push, exercises, week, sessions, 90, at(12, 9), '2027-01-11'), at(12, 10));
+    expect(isPast(w)).toBe(true);
+    expect(w).toMatchObject({
+      date: '2027-01-11',
+      startedAt: at(11, 12).toISOString(),
+      finishedAt: at(11, 12).toISOString(),
+    });
+  });
+
+  it('is told from one started at noon', () => {
+    const w = startWorkout(push, exercises, week, sessions, 90, at(12, 12));
+    expect(isPast(w)).toBe(false);
+    expect(w.startedAt).toBe(at(12, 12, 1).toISOString());
+    expect(finish(w, at(12, 13)).finishedAt).toBe(at(12, 13).toISOString());
   });
 });

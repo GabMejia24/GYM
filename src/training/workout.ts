@@ -6,6 +6,21 @@ import { toUnit } from '@/training/weights';
 // Changes of a workout. None of them modifies the one it receives. The ids that point at an exercise are
 // WorkoutExercise.id, not the one of the library: after a swap the same exercise may appear twice.
 
+/** The start given to a workout noted after its day: its time is not known, and noon keeps it on that day. */
+const noonOf = (date: string) => new Date(`${date}T12:00`);
+
+/**
+ * Whether it was noted after its day, so it has no real times. Told by its start, as the server keeps no
+ * mark of it: one taken from the clock is never on the very millisecond of noon, see `startOf`.
+ */
+export const isPast = (w: Pick<Workout, 'date' | 'startedAt'>) => Date.parse(w.startedAt) === noonOf(w.date).getTime();
+
+function startOf(now: Date) {
+  const noon = noonOf(localDate(now)).getTime();
+  return now.getTime() === noon ? new Date(noon + 1) : now;
+}
+
+/** `past` is the local day it was done on, for one noted afterwards. */
 export function startWorkout(
   session: Session,
   exercises: Exercise[],
@@ -13,6 +28,7 @@ export function startWorkout(
   sessions: Session[],
   usualRest: number,
   now: Date,
+  past?: string,
 ): Workout {
   const library = new Map(exercises.map((exercise) => [exercise.id, exercise]));
   const counted = new Set(sessions.filter((s) => !s.optional).map((s) => s.id));
@@ -21,8 +37,8 @@ export function startWorkout(
     id: crypto.randomUUID(),
     sessionId: session.id,
     sessionName: session.name,
-    date: localDate(now),
-    startedAt: now.toISOString(),
+    date: past ?? localDate(now),
+    startedAt: (past ? noonOf(past) : startOf(now)).toISOString(),
     finishedAt: null,
     discarded: false,
     weekPlan,
@@ -173,8 +189,9 @@ export function lastNoted(w: Workout): { at: string; exerciseId: string; bySet: 
   return noted.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] ?? null;
 }
 
+/** One noted after its day ends when it starts: how long it took is not known. */
 export function finish(w: Workout, now: Date): Workout {
-  return { ...w, finishedAt: now.toISOString() };
+  return { ...w, finishedAt: isPast(w) ? w.startedAt : now.toISOString() };
 }
 
 /**

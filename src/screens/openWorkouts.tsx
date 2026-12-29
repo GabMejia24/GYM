@@ -1,13 +1,20 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { dayName } from '@/training/days';
 import { takeOverText } from '@/training/takeOverText';
 import { useTraining } from '@/training/TrainingProvider';
 import type { Workout } from '@/training/types';
-import { finish, lastNoted } from '@/training/workout';
+import { finish, isPast, lastNoted } from '@/training/workout';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 
 /** After this long with nothing noted, a workout was probably left open. */
-export const FORGOTTEN_MS = 12 * 60 * 60 * 1000;
+const FORGOTTEN_MS = 12 * 60 * 60 * 1000;
+
+/** One of another day with nothing noted has no time to go by: it was only just started, or is seen as open. */
+export function isForgotten(workout: Workout, now: number) {
+  const last = lastNoted(workout)?.at ?? (isPast(workout) ? null : workout.startedAt);
+  return last !== null && now - Date.parse(last) > FORGOTTEN_MS;
+}
 
 const moment = (iso: string) =>
   new Date(iso).toLocaleString('es', {
@@ -27,7 +34,8 @@ export function Elsewhere({ workout }: { workout: Workout }) {
     <div className="card">
       <h2>Entreno en otro dispositivo</h2>
       <p className="name">
-        {workout.sessionName}, empezado el {moment(workout.startedAt)}.
+        {workout.sessionName},{' '}
+        {isPast(workout) ? `del ${dayName(workout.date, new Date()).toLowerCase()}` : `empezado el ${moment(workout.startedAt)}`}.
       </p>
       {open ? (
         <p className="muted">Para continuarlo aquí, termina primero el de este teléfono.</p>

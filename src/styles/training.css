@@ -443,3 +443,7 @@ html:has(.train) {
     display: none;
   }
 }
+
+.totals .muted {
+  color: inherit;
+}

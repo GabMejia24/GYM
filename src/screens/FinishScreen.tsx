@@ -3,14 +3,15 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { Options } from '@/gym/fields';
 import { useAccount } from '@/gym/GymProvider';
 import { Screen } from '@/screens/Screen';
+import { dayName } from '@/training/days';
 import { Lost } from '@/training/Lost';
 import { NoteField, useNote } from '@/training/NoteField';
 import { SavingWarning } from '@/training/SavingWarning';
-import { Clock } from '@/training/Timers';
+import { WorkoutTime } from '@/training/Timers';
 import { useTraining } from '@/training/TrainingProvider';
 import type { Workout } from '@/training/types';
 import { dropTraining } from '@/training/useTrainState';
-import { isDone, lastNoted } from '@/training/workout';
+import { isDone, isPast, lastNoted } from '@/training/workout';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 
 // '' stands for none chosen, which no button has.
@@ -24,24 +25,27 @@ const FEELINGS: { value: NonNullable<Workout['feeling']> | ''; label: string }[]
 const missingSets = (w: Workout) =>
   w.exercises.reduce((sum, e) => sum + (e.skipped || isDone(e) ? 0 : e.sets - e.done.length), 0);
 
+/** What Hoy is told on arrival; undefined while the workout has not been ended here. */
+type Told = { saved: string } | null | undefined;
+
 /** The end of a workout. Nothing is finished until the button says so. */
 export function FinishScreen() {
   const { open } = useTraining();
   // Something could not be saved because the workout is no longer open here: it has to be said.
   const [lost, setLost] = useState(false);
-  // Whether there was one here, and whether it was ended here: if it goes by itself, Hoy says so.
+  // Whether there was one here, and what Hoy is told once it was ended here: if it goes by itself, Hoy says so.
   const had = useRef(false);
-  const ended = useRef(false);
+  const ended = useRef<Told>(undefined);
   /** Whether something typed is still to be saved. */
   const typing = useRef<() => boolean>(undefined);
   if (open) had.current = true;
 
   // Said before leaving, even while the text is only waiting to be saved: leaving now would drop it unsaid.
   if (lost || (!open && typing.current?.())) return <Lost />;
-  if (!open) return <Navigate to="/" replace state={had.current && !ended.current ? { closed: true } : null} />;
+  if (!open) return <Navigate to="/" replace state={ended.current !== undefined ? ended.current : had.current ? { closed: true } : null} />;
   // Keyed, so that what is typed for one workout can never be saved on another.
   return (
-    <Finish key={open.id} workout={open} typing={typing} onLost={() => setLost(true)} onEnd={() => (ended.current = true)} />
+    <Finish key={open.id} workout={open} typing={typing} onLost={() => setLost(true)} onEnd={(told) => (ended.current = told)} />
   );
 }
 
@@ -49,7 +53,7 @@ type FinishProps = {
   workout: Workout;
   typing: RefObject<(() => boolean) | undefined>;
   onLost: () => void;
-  onEnd: () => void;
+  onEnd: (told: { saved: string } | null) => void;
 };
 
 function Finish({ workout, typing, onLost, onEnd }: FinishProps) {
@@ -84,16 +88,19 @@ function Finish({ workout, typing, onLost, onEnd }: FinishProps) {
   // A set can arrive while the question is on screen, which then no longer applies.
   if (asking && !empty) setAsking(false);
 
-  function leave() {
-    onEnd();
+  function leave(saved?: string) {
+    const told = saved ? { saved } : null;
+    // Whichever of the two gets there last, this or the way out above, says the same.
+    onEnd(told);
     dropTraining(userId);
-    void navigate('/', { replace: true });
+    void navigate('/', { replace: true, state: told });
   }
 
   function end() {
     // Before the workout stops being the open one, and takes no more changes.
     if (!note.flush() || !finish(id)) return onLost();
-    leave();
+    // Of today it shows on Hoy; of another day, maybe of another week, it has to be said.
+    leave(isPast(workout) ? `${sessionName}: ${dayName(workout.date, new Date()).toLowerCase()}` : undefined);
   }
 
   /** Only while the stored copy still has nothing noted: this screen may not have heard of a set. */
@@ -116,9 +123,9 @@ function Finish({ workout, typing, onLost, onEnd }: FinishProps) {
           {/* The time runs on until "Listo", which is when the workout ends. */}
           <dl className="card totals">
             <div>
-              <dt>Duración</dt>
+              <dt>{isPast(workout) ? 'Día' : 'Duración'}</dt>
               <dd>
-                <Clock since={workout.startedAt} />
+                <WorkoutTime workout={workout} />
               </dd>
             </div>
             <div>

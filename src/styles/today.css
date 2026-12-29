@@ -237,3 +237,8 @@ a.button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.quiet.past {
+  max-width: 560px;
+  margin: 0 0 12px;
+}

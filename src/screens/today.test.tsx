@@ -715,3 +715,80 @@ describe('a tap as Hoy appears', () => {
     expect(window.location.pathname).toBe('/entrenar');
   });
 });
+
+describe('a workout of an earlier day', () => {
+  /** On Tuesday, to note the Empuje of Monday. */
+  async function openSheet(seed?: Seed) {
+    at(12, 9);
+    const all = await setup(seed);
+    await all.user.click(button('Anotar un día anterior'));
+    return all;
+  }
+  const typeDate = (value: string) => fireEvent.change(sheet().getByLabelText('Fecha'), { target: { value } });
+
+  it('proposes yesterday, with the session of that day first', async () => {
+    await openSheet();
+    expect(sheet().getByLabelText('Fecha')).toHaveValue('2027-01-11');
+    expect(sheet().getByLabelText('Fecha')).toHaveAttribute('max', '2027-01-11');
+    // Without the one that has no exercises.
+    expect(sheet().getAllByRole('listitem').map((row) => row.textContent)).toEqual(['EmpujeTocaba ese día']);
+    typeDate('2027-01-10');
+    expect(sheet().getByRole('listitem')).toHaveTextContent('Empuje4 ejercicios');
+  });
+
+  it('is noted, finished and shown on its day', async () => {
+    const { rest, user } = await openSheet();
+    await user.click(sheet().getByRole('button', { name: /Empuje/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Press de banca' });
+    expect(screen.getByText('Ayer')).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Peso en libras'), { target: { value: '100' } });
+    vi.setSystemTime(Date.now() + 1000);
+    await user.click(button('Serie hecha'));
+    // No rest is counted for what was done another day.
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Terminar' }));
+    expect(await screen.findByText('Día')).toBeInTheDocument();
+    expect(screen.queryByText('Duración')).not.toBeInTheDocument();
+    vi.setSystemTime(Date.now() + 1000);
+    await user.click(button('Listo'));
+
+    expect(await screen.findByText('Entreno guardado. Empuje: ayer.')).toBeInTheDocument();
+    expect(days()[0]).toBe('Lunes: Empuje, entrenado');
+    expect(days()[1]).toBe('Martes, hoy: Suave');
+    const noon = new Date(2027, 0, 11, 12).toISOString();
+    await vi.waitFor(() =>
+      expect(storedWorkouts(rest)).toMatchObject([{ date: '2027-01-11', started_at: noon, finished_at: noon }]),
+    );
+  });
+
+  it('is not taken for a forgotten one, and says its day on Hoy', async () => {
+    const { user } = await openSheet();
+    await user.click(sheet().getByRole('button', { name: /Empuje/ }));
+    await user.click(await screen.findByRole('link', { name: 'Volver a Hoy' }));
+    expect(await screen.findByText('Ayer · Sin terminar')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continuar' })).toBeInTheDocument();
+    // One at a time: it is not offered while there is one open.
+    expect(screen.queryByRole('button', { name: 'Anotar un día anterior' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['2027-01-12', 'Elige un día anterior a hoy.'],
+    ['', 'Elige una fecha de hoy o anterior.'],
+    ['2026-01-01', 'Elige una fecha de los últimos 59 días.'],
+  ])('refuses the date "%s"', async (date, message) => {
+    const { user, rest } = await openSheet();
+    typeDate(date);
+    await user.click(sheet().getByRole('button', { name: /Empuje/ }));
+    expect(sheet().getByRole('alert')).toHaveTextContent(message);
+    expect(sheet().getByLabelText('Fecha')).toHaveFocus();
+    expect(storedWorkouts(rest) ?? []).toHaveLength(0);
+  });
+
+  it('says when that session is already noted that day', async () => {
+    await openSheet({ ...data(), ent_workouts: [finishedOn(11)] } as Seed);
+    expect(sheet().getByRole('listitem')).toHaveTextContent('Tocaba ese día · Ya anotada ese día');
+  });
+});

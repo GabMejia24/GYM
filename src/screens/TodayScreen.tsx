@@ -6,8 +6,10 @@ import { type Weekday, WEEKDAYS, weekdayOf } from '@/gym/plan';
 import type { Exercise, Session } from '@/gym/types';
 import { useToday } from '@/gym/useToday';
 import { isRepeatTap } from '@/lib/tap';
-import { Elsewhere, Forgotten, FORGOTTEN_MS } from '@/screens/openWorkouts';
+import { Elsewhere, Forgotten, isForgotten } from '@/screens/openWorkouts';
+import { PastWorkoutSheet } from '@/screens/PastWorkoutSheet';
 import { Screen } from '@/screens/Screen';
+import { dayName } from '@/training/days';
 import { exerciseOf } from '@/training/exerciseOf';
 import { StepsCard } from '@/training/StepsCard';
 import { useTraining } from '@/training/TrainingProvider';
@@ -19,7 +21,7 @@ import {
   checkExercise,
   exerciseUpNext,
   isDone,
-  lastNoted,
+  isPast,
   localDate,
   needsWeight,
   uncheckExercise,
@@ -49,9 +51,10 @@ export function TodayScreen() {
   const [shownAt] = useState(() => new Event('shown').timeStamp);
   const shown = sessions.find((s) => chosen?.date === todayDate && s.id === chosen.id) ?? sessionOf(weekday);
   const toggle = useCheck(shown);
-  const closed = useClosedNotice();
+  const { closed, saved } = useArrival();
+  const [past, setPast] = useState(false);
 
-  const forgotten = open && now - Date.parse(lastNoted(open)?.at ?? open.startedAt) > FORGOTTEN_MS;
+  const forgotten = open && isForgotten(open, now);
   // One with something refused here is told of by its notice, with its ways out.
   const other = elsewhere && !conflict.some((c) => c.doc.id === elsewhere.id) ? elsewhere : null;
 
@@ -88,6 +91,11 @@ export function TodayScreen() {
           El entreno se terminó o siguió en otro dispositivo.
         </p>
       )}
+      {saved && (
+        <p className="card notice name" role="status">
+          Entreno guardado. {saved}.
+        </p>
+      )}
       {other && <Elsewhere workout={other} />}
       {open && forgotten ? (
         <Forgotten workout={open} />
@@ -120,7 +128,15 @@ export function TodayScreen() {
           )}
         </div>
       )}
+      {!open && sessions.some((s) => s.items.length) && (
+        <div className="quiet past">
+          <button className="link" type="button" onClick={() => setPast(true)}>
+            Anotar un día anterior
+          </button>
+        </div>
+      )}
       <StepsCard />
+      {past && <PastWorkoutSheet onClose={() => setPast(false)} />}
       {choosing && (
         <Sheet title="Elegir sesión" onClose={() => setChoosing(false)}>
           <ul className="rows">
@@ -148,18 +164,22 @@ export function TodayScreen() {
   );
 }
 
-/** Whether the training screen sent here because its workout went: said on this arrival only. */
-function useClosedNotice() {
+/**
+ * What the screen before has to say, on this arrival only: that its workout went, or that one of another
+ * day was saved.
+ */
+function useArrival() {
   const location = useLocation();
   const navigate = useNavigate();
-  const sent = !!(location.state as { closed?: boolean } | null)?.closed;
-  const [closed] = useState(sent);
+  const state = location.state as { closed?: boolean; saved?: string } | null;
+  const sent = !!(state?.closed || state?.saved);
+  const [arrival] = useState({ closed: !!state?.closed, saved: state?.saved });
 
   useEffect(() => {
     if (sent) void navigate('.', { replace: true, state: null });
   }, [sent, navigate]);
 
-  return closed;
+  return arrival;
 }
 
 /**
@@ -252,7 +272,9 @@ function SessionCard({ workout, session, weekday, again, onChoose, onToggle, sho
       <div className="title-line">
         <h2 className="name">{workout?.sessionName ?? session!.name}</h2>
         {workout ? (
-          <span className="muted">Sin terminar</span>
+          <span className="muted">
+            {isPast(workout) && `${dayName(workout.date, new Date())} · `}Sin terminar
+          </span>
         ) : (
           session!.optional && <span className="muted">Opcional</span>
         )}

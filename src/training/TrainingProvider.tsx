@@ -39,9 +39,10 @@ type Training = {
   elsewhere: Workout | null;
   /**
    * Answers the id of the open workout: the one already open, or the new one; null when there is no such
-   * session. It can be changed at once, before anything renders.
+   * session. It can be changed at once, before anything renders. `past` is the local day it was done on,
+   * for one noted afterwards.
    */
-  start: (sessionId: string) => string | null;
+  start: (sessionId: string, past?: string) => string | null;
   /**
    * These three answer false, and save nothing, when that workout is not the open one, or when `change`
    * answers the same object it was given.
@@ -176,13 +177,13 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const start = useCallback(
-    (sessionId: string) => {
+    (sessionId: string, past?: string) => {
       const found = current();
       if (found) return found.workout.id;
       const { sessions, exercises, week, settings } = latest.current;
       const session = sessions.find((s) => s.id === sessionId);
       if (!session) return null;
-      const body = startWorkout(session, exercises, week, sessions, settings.restSeconds, new Date());
+      const body = startWorkout(session, exercises, week, sessions, settings.restSeconds, new Date(), past);
       put({ kind: 'workout', id: body.id, body });
       return body.id;
     },

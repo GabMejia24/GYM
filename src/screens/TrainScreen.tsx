@@ -23,14 +23,14 @@ import { SavingWarning } from '@/training/SavingWarning';
 import { SetEditor } from '@/training/SetEditor';
 import { MoreSheet } from '@/training/sheets/MoreSheet';
 import { lastText, MEASURE_NAME, setText, written } from '@/training/setText';
-import { Clock, RestBar } from '@/training/Timers';
+import { RestBar, WorkoutTime } from '@/training/Timers';
 import { useTraining } from '@/training/TrainingProvider';
 import type { DoneSet, Workout } from '@/training/types';
 import { dropRest, startRest } from '@/training/useRest';
 import { type Arrival, placeOf, useTrainState } from '@/training/useTrainState';
 import { useWakeLock } from '@/training/useWakeLock';
 import { increment, parseWeight, targets, toUnit } from '@/training/weights';
-import { addSet, changeSet, nextExercise, removeSet } from '@/training/workout';
+import { addSet, changeSet, isPast, nextExercise, removeSet } from '@/training/workout';
 import { Icon } from '@/ui/icons';
 
 const hasSet = (w: Workout, id: string) => w.exercises.some((e) => e.done.some((s) => s.id === id));
@@ -285,8 +285,8 @@ function Training({ workout, lost, onKept }: TrainingProps) {
     const following = nextExercise(after, id);
     // One checked off takes its sets too, so it is stayed on until it has them all.
     const more = takesSets(done);
-    // With everything done there is nothing to rest for.
-    if (more || following) startRest(userId, done.restSeconds);
+    // With everything done there is nothing to rest for, nor when it was done another day.
+    if ((more || following) && !isPast(after)) startRest(userId, done.restSeconds);
     else dropRest(userId);
     navigator.vibrate?.(20);
 
@@ -473,7 +473,7 @@ function Training({ workout, lost, onKept }: TrainingProps) {
           <Icon name="close" />
         </Link>
         <p className="session">
-          <b>{workout.sessionName}</b> <Clock since={workout.startedAt} />
+          <b>{workout.sessionName}</b> <WorkoutTime workout={workout} />
         </p>
         <Link className="button secondary" to="/entrenar/terminar">
           Terminar
@@ -506,7 +506,7 @@ function Training({ workout, lost, onKept }: TrainingProps) {
             </button>
           </div>
           <p className="muted">
-            {plan.raised && `Hoy subes a ${formatWeight(plan.sets[0]!.weight!, unit)}. `}
+            {plan.raised && `${isPast(workout) ? 'Subes' : 'Hoy subes'} a ${formatWeight(plan.sets[0]!.weight!, unit)}. `}
             {comparable?.done.length
               ? `Última vez: ${lastText(comparable.done, exercise, unit)}`
               : exercise.equipment === 'bodyweight'
