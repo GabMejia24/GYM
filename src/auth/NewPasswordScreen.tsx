@@ -1,9 +1,10 @@
 import { type FormEvent, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { EntryLayout } from '@/auth/EntryLayout';
+import { LeaveButton } from '@/auth/LeaveButton';
 
 export function NewPasswordScreen() {
-  const { setNewPassword, signOut, userId: recoveredId } = useAuth();
+  const { setNewPassword, userId: recoveredId } = useAuth();
   // The form belongs to the account it was opened for.
   const [userId] = useState(recoveredId!);
   const [password, setPassword] = useState('');
@@ -46,9 +47,7 @@ export function NewPasswordScreen() {
           {busy ? 'Guardando' : 'Guardar contraseña'}
         </button>
       </form>
-      <button className="link" type="button" onClick={signOut} disabled={busy}>
-        Cancelar
-      </button>
+      <LeaveButton className="link" label="Cancelar" disabled={busy} />
     </EntryLayout>
   );
 }

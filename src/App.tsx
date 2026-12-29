@@ -9,12 +9,16 @@ import { authStorageKey } from '@/auth/storageKey';
 import type { DataClient } from '@/gym/api';
 import { GymProvider } from '@/gym/GymProvider';
 import type { Config } from '@/lib/config';
+import { CardioScreen } from '@/screens/CardioScreen';
+import { FinishScreen } from '@/screens/FinishScreen';
 import { RoutineScreen } from '@/screens/RoutineScreen';
 import { SessionScreen } from '@/screens/SessionScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { SetupScreen } from '@/screens/SetupScreen';
 import { TodayScreen } from '@/screens/TodayScreen';
+import { TrainScreen } from '@/screens/TrainScreen';
 import { Shell } from '@/shell/Shell';
+import { TrainingProvider } from '@/training/TrainingProvider';
 
 export type AppProps = {
   config: Config;
@@ -69,16 +73,22 @@ function Screens({ client, allowSignup }: { client: Client & DataClient; allowSi
 
   // Keyed by account, so nothing of one person's reaches the next.
   return (
-    <GymProvider key={userId} client={client} signedIn={signedIn}>
-      <Routes>
-        <Route element={<Shell />}>
-          <Route path="/" element={<TodayScreen />} />
-          <Route path="/rutina" element={<RoutineScreen />} />
-          <Route path="/rutina/:sessionId" element={<SessionScreen />} />
-          <Route path="/ajustes" element={<SettingsScreen />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
+    <GymProvider key={userId} userId={userId!} client={client} signedIn={signedIn}>
+      <TrainingProvider>
+        <Routes>
+          {/* Full screen, without the tabs. */}
+          <Route path="/entrenar" element={<TrainScreen />} />
+          <Route path="/entrenar/terminar" element={<FinishScreen />} />
+          <Route element={<Shell />}>
+            <Route path="/" element={<TodayScreen />} />
+            <Route path="/cardio" element={<CardioScreen />} />
+            <Route path="/rutina" element={<RoutineScreen />} />
+            <Route path="/rutina/:sessionId" element={<SessionScreen />} />
+            <Route path="/ajustes" element={<SettingsScreen />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </TrainingProvider>
     </GymProvider>
   );
 }

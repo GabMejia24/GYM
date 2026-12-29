@@ -5,7 +5,12 @@ import type { GymData, Session } from '@/gym/types';
 
 const session = (revision: number, name = `v${revision}`): Session => ({ id: 's', revision, name, optional: false, items: [] });
 const data = (...sessions: Session[]): GymData => ({
-  settings: { unit: 'lb', restSeconds: 90 },
+  settings: { unit: 'lb', restSeconds: 90, bars: { lb: 45, kg: 20 }, plates: { lb: [], kg: [] } },
+  open: [],
+  lastTimes: [],
+  recent: [],
+  cardio: [],
+  steps: [],
   exercises: [],
   sessions,
   week: {},

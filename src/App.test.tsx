@@ -2,6 +2,8 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, type AppProps } from '@/App';
+import { createOutbox } from '@/offline/outbox';
+import { emptyDevice, steps } from '@/offline/testData';
 import { authError, createFakeAuth, session, sessionFor } from '@/test/fakeAuth';
 import { createFakeRest } from '@/test/fakeRest';
 
@@ -23,7 +25,7 @@ async function fillSignIn(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
-  localStorage.clear();
+  emptyDevice();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -42,6 +44,26 @@ describe('name of this app', () => {
     expect(screen.getByLabelText('Correo')).toBeInTheDocument();
     expect(screen.getByText(/Tu semana de entreno/)).toHaveTextContent('Tu semana de entreno, en un solo lugar.');
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+});
+
+describe('what this phone has not sent', () => {
+  const SAID = 'Lo que anotaste sigue en este teléfono.';
+  const keep = () => createOutbox('user-a', () => {}).put(steps(1234));
+
+  it('is said on the sign in screen, without showing any of it', async () => {
+    keep();
+    setup();
+    expect(await screen.findByText(SAID)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/1.?234/);
+  });
+
+  it('is not said with nothing to send', async () => {
+    keep();
+    await createOutbox('user-a', () => {}).drain({ send: async () => 'saved', ready: async () => true });
+    setup();
+    await screen.findByLabelText('Correo');
+    expect(screen.queryByText(SAID)).not.toBeInTheDocument();
   });
 });
 
@@ -324,7 +346,7 @@ describe('navigation', () => {
   it('has Hoy and Rutina in the bar, and Ajustes from Hoy', async () => {
     const { user } = setup({ signedIn: true });
     const nav = await screen.findByRole('navigation');
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Hoy', 'Rutina']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Hoy', 'Cardio', 'Rutina']);
     expect(within(nav).getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/');
     expect(within(nav).getByRole('link', { name: 'Rutina' })).toHaveAttribute('href', '/rutina');
     const settings = screen.getByRole('link', { name: 'Ajustes' });
@@ -343,14 +365,14 @@ describe('navigation', () => {
     setup({ signedIn: true });
     expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument();
     expect(screen.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
-    expect(document.title).toBe(`${name} · Mi entreno`);
+    await waitFor(() => expect(document.title).toBe(`${name} · Mi entreno`));
   });
 
   it('opens Ajustes by its address', async () => {
     window.history.replaceState(null, '', '/ajustes');
     setup({ signedIn: true });
     expect(await screen.findByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument();
-    expect(document.title).toBe('Ajustes · Mi entreno');
+    await waitFor(() => expect(document.title).toBe('Ajustes · Mi entreno'));
   });
 
   it('sends an unknown address to Hoy', async () => {

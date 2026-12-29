@@ -2,8 +2,8 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ICON_NAMES, Icon } from './icons';
 
-// The two tabs and the settings button.
-const ICON_COUNT = 3;
+// The three tabs, the settings button and the way out of training.
+const ICON_COUNT = 5;
 
 describe('Icon', () => {
   it('lists every icon', () => {

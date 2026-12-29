@@ -1,4 +1,4 @@
-// SEED=1 of devServer.ts: a made-up routine.
+// SEED=1 of devServer.ts: a made-up routine and a little made-up training.
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 
@@ -57,5 +57,55 @@ export async function seedDemo(db: PGlite, userId: string): Promise<void> {
     }));
     await call('ent_save_session', id, 0, name, false, JSON.stringify(items));
     for (const day of days) await call('ent_set_day', day, id);
+    if (name === 'Empuje') await call('ent_save_workout', randomUUID(), randomUUID(), [], JSON.stringify(done(id, name, items)));
   }
+
+  const walk = { id: randomUUID(), activity: 'walk', ...yesterday(), seconds: 1500, manual: true, deleted: false };
+  await call('ent_save_cardio', randomUUID(), [], JSON.stringify(walk));
+  await call('ent_save_steps', yesterday().date, 1, 6000);
+}
+
+/** Dates relative to today, so that they stay among what the app reads. */
+function yesterday(): { date: string; started_at: string } {
+  const at = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return { date: at.toISOString().slice(0, 10), started_at: at.toISOString() };
+}
+
+type Planned = { exercise_id: string; sets: number; reps_min: number; reps_max: number };
+
+/** A finished workout of the session, with every set at the bottom of its range. */
+function done(sessionId: string, name: string, items: Planned[]) {
+  const when = yesterday();
+  return {
+    id: randomUUID(),
+    session_id: sessionId,
+    session_name: name,
+    ...when,
+    finished_at: when.started_at,
+    discarded: false,
+    week_plan: [sessionId],
+    feeling: 'good',
+    note: '',
+    exercises: items.map(({ exercise_id, sets, reps_min, reps_max }) => ({
+      id: randomUUID(),
+      exercise_id,
+      measure: 'reps',
+      per_side: false,
+      sets,
+      reps_min,
+      reps_max,
+      rest_seconds: 90,
+      skipped: false,
+      checked_at: null,
+      note: '',
+      done: Array.from({ length: sets }, () => ({
+        id: randomUUID(),
+        weight: 50,
+        unit: 'lb',
+        reps: reps_min,
+        rir: null,
+        done_at: when.started_at,
+      })),
+    })),
+  };
 }

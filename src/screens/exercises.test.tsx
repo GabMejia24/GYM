@@ -198,7 +198,7 @@ describe('creating', () => {
     await openNew(user, 'Remo del faro');
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await user.click(saveButton());
-    expect(within(dialog()).getByRole('alert')).toHaveTextContent('Necesitas conexión para guardar cambios.');
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Necesitas conexión para guardar cambios.');
     expect(saves(rest)).toEqual([]);
     expect(field()).toHaveValue('Remo del faro');
   });

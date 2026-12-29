@@ -67,11 +67,12 @@ async function close() {
 const pass = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds));
 
 /** Signed in once; then the app is closed and two hours go by. */
-async function usedAndClosed() {
+async function usedAndClosed({ keepCopy = false } = {}) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(session()));
   open();
   await screen.findByRole('navigation');
   await close();
+  if (!keepCopy) localStorage.removeItem('entreno:data:user-a');
   await pass(2 * 3_600_000);
 }
 
@@ -93,9 +94,12 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+const FAILED = 'No se pudieron cargar tus datos.';
+const OFFLINE = 'Sin conexión. La primera vez necesitas conexión para cargar tus datos.';
+
 /** Still in the account, with nothing to show yet: the data could not be read. */
-function expectStillSignedIn() {
-  expect(screen.getByText('No se pudieron cargar tus datos.')).toBeInTheDocument();
+function expectStillSignedIn(message = OFFLINE) {
+  expect(screen.getByText(message)).toBeInTheDocument();
   expect(screen.queryByLabelText('Correo')).not.toBeInTheDocument();
   expect(screen.queryByText('Cargando')).not.toBeInTheDocument();
   expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
@@ -122,7 +126,17 @@ describe('opening without a connection with the access expired', () => {
     network.up = false;
     open();
     await pass(120_000);
-    expectStillSignedIn();
+    // As far as the device knows there is a connection, so it does not speak of one.
+    expectStillSignedIn(FAILED);
+  });
+
+  it('shows the copy of the data when there is one', async () => {
+    await usedAndClosed({ keepCopy: true });
+    setOnline(false);
+    open();
+    await pass(120_000);
+    expect(screen.getByRole('navigation')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   // The client repeats a failed refresh's answer for a minute, so the reload made on reconnecting

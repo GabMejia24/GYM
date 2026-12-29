@@ -1,4 +1,4 @@
-import type { Equipment, Exercise, Muscle, SessionItem } from '@/gym/types';
+import type { Equipment, Exercise, Muscle, SessionItem, Unit } from '@/gym/types';
 
 export const MUSCLE_LABEL: Record<Muscle, string> = {
   chest: 'Pecho',
@@ -34,14 +34,24 @@ export function restNote(restSeconds: number | null): string {
   return restSeconds ? ` · descanso ${formatRest(restSeconds)}` : ' · sin descanso';
 }
 
+/** How every number is shown, as written in the Dominican Republic: "102.5", "8,500". */
+export const formatNumber = (value: number) => value.toLocaleString('es-DO');
+
+/** "42.5 lb". */
+export const formatWeight = (weight: number, unit: Unit) => `${formatNumber(weight)} ${unit}`;
+
 const UNIT = { reps: '', seconds: ' s', meters: ' m' } as const;
+
+/** "8 a 12", or the one number when both are it. */
+export const formatRange = (min: number, max: number) =>
+  min === max ? formatNumber(min) : `${formatNumber(min)} a ${formatNumber(max)}`;
 
 /** "3 series de 8 a 12", "2 series de 30 a 60 s por lado". */
 export function describeItem(
   { sets, repsMin, repsMax }: Pick<SessionItem, 'sets' | 'repsMin' | 'repsMax'>,
   { measure, perSide }: Pick<Exercise, 'measure' | 'perSide'>,
 ): string {
-  const range = repsMin === repsMax ? repsMin : `${repsMin} a ${repsMax}`;
+  const range = formatRange(repsMin, repsMax);
   return `${sets} ${sets === 1 ? 'serie' : 'series'} de ${range}${UNIT[measure]}${perSide ? ' por lado' : ''}`;
 }
 

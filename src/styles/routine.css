@@ -129,6 +129,45 @@
   flex-basis: 150px;
 }
 
+/* Held down, a row is moved: no text is selected and the phone offers no menu. */
+.items li {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The other rows make room for the one that is dragged. */
+.items li.shifting {
+  transition: transform var(--motion) var(--ease);
+}
+
+/* The dragged row, above the rest. The spread shadow frames it without moving what it holds. */
+.items li.lifted {
+  position: relative;
+  z-index: 2;
+  border-color: transparent;
+  border-radius: 8px;
+  background: var(--tile);
+  box-shadow:
+    0 0 0 10px var(--tile),
+    0 14px 30px 10px #00000099;
+}
+
+.items li.lifted,
+.items li.lifted button {
+  cursor: grabbing;
+}
+
+/* Read aloud, not seen. */
+.announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .stepper {
   display: flex;
   align-items: center;
@@ -193,4 +232,49 @@
 .hint {
   margin-left: 34px;
   font-size: 0.9375rem;
+}
+
+/* The discs of the bar, one button each to take it away. */
+.discs-title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.discs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.discs button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--tint);
+  font-variant-numeric: tabular-nums;
+}
+
+.add-disc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.add-disc .field {
+  flex: 1 1 130px;
+}
+
+/* Under a group of options there is no check to line up with. */
+.options .hint {
+  margin-left: 4px;
+}
+
+/* A fieldset only to disable what it holds; its cards lay out as their neighbours. */
+.unboxed {
+  display: contents;
 }

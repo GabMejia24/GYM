@@ -51,6 +51,11 @@ describe('formatRest', () => {
 });
 
 describe('describeItem', () => {
+  it('groups the thousands of a long one', () => {
+    const run = { sets: 1, repsMin: 1500, repsMax: 2000 };
+    expect(describeItem(run, { measure: 'meters', perSide: false })).toContain('de 1,500 a 2,000');
+  });
+
   const reps = { measure: 'reps', perSide: false } as const;
   it.each([
     [{ sets: 3, repsMin: 8, repsMax: 12 }, reps, '3 series de 8 a 12'],

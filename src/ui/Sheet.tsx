@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { leaveSheet } from '@/ui/motion';
 
 type Props = {
@@ -8,11 +8,13 @@ type Props = {
   busy?: boolean;
   /** While true touching outside does not close it, such as with something half written. */
   keep?: boolean;
+  /** What takes the focus on opening, in place of the title. */
+  first?: RefObject<HTMLElement | null>;
   children: ReactNode;
 };
 
 /** A modal dialog: from the bottom on phones, centred on wide screens. */
-export function Sheet({ title, onClose, busy = false, keep = false, children }: Props) {
+export function Sheet({ title, onClose, busy = false, keep = false, first, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   // What had the focus before the sheet took it. Read while rendering: by the time an effect
@@ -27,7 +29,8 @@ export function Sheet({ title, onClose, busy = false, keep = false, children }: 
   useEffect(() => {
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal();
-    dialog.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+    if (first?.current) first.current.focus();
+    else dialog.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
     // The dialog is removed without close(), so the browser does not give the focus back. Closing
     // it here would report a close afterwards, and under StrictMode that would dismiss the sheet.
     return () => {
@@ -36,6 +39,7 @@ export function Sheet({ title, onClose, busy = false, keep = false, children }: 
       const back = opener instanceof HTMLElement && opener.isConnected ? opener : null;
       (back ?? document.querySelector<HTMLElement>('main h1'))?.focus({ preventScroll: true });
     };
+    // Only on opening: `first` is for that moment.
   }, [opener]);
 
   return (

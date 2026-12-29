@@ -27,9 +27,21 @@ export function withPatches(api: GymApi, done: Patch[]): GymApi {
       done.push((data) => read.sessions.reduce(putSession, data));
       return read;
     },
+    // Documents are not part of the routine: nothing to show ahead of the next reading.
+    send: (doc) => api.send(doc),
     async saveSettings(settings) {
       await api.saveSettings(settings);
-      done.push((data) => ({ ...data, settings }));
+      // Not the bar and discs, which may not be saved yet.
+      const { unit, restSeconds } = settings;
+      done.push((data) => ({ ...data, settings: { ...data.settings, unit, restSeconds } }));
+    },
+    async savePlates(unit, bar, plates) {
+      await api.savePlates(unit, bar, plates);
+      done.push((data) => {
+        const { bars, plates: all } = data.settings;
+        const settings = { ...data.settings, bars: { ...bars, [unit]: bar }, plates: { ...all, [unit]: plates } };
+        return { ...data, settings };
+      });
     },
     async saveExercise(exercise) {
       await api.saveExercise(exercise);

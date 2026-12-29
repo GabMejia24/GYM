@@ -3,6 +3,7 @@ import { FULL_SESSION } from '@/gym/plan';
 
 export const NEEDS_CONNECTION = 'Necesitas conexión para guardar cambios.';
 export const LOAD_FAILED = 'No se pudieron cargar tus datos.';
+export const NEEDS_FIRST_CONNECTION = 'Sin conexión. La primera vez necesitas conexión para cargar tus datos.';
 export const REFRESH_FAILED = 'No se pudieron actualizar tus datos.';
 export const SAVED_NOT_REFRESHED = 'Guardado, pero no se pudieron actualizar tus datos.';
 const UNKNOWN_OUTCOME = 'No sabemos si se guardó. Revisa la pantalla antes de repetirlo.';
@@ -47,6 +48,10 @@ export const mayHaveArrived = (error: unknown) => !SQLSTATE.test(((error ?? {}) 
 /** Whether a request was given up on after its time limit: the user has waited enough. */
 export const ranOutOfTime = (error: unknown) =>
   ((error ?? {}) as Partial<ApiError>).message?.startsWith('AbortError') ?? false;
+
+/** Whether a request failed for lack of a connection: nothing came back from the server. */
+export const noConnection = (error: unknown) =>
+  !navigator.onLine || /^(TypeError|AbortError|offline$)/.test(((error ?? {}) as Partial<ApiError>).message ?? '');
 
 /** Why a change that was sent did not end well. The server's own words are never shown. */
 export function errorMessage(error: unknown): string {

@@ -436,7 +436,7 @@ describe('unsaved changes', () => {
     expect(leaving()).toBe(true);
     await click('Reintentar');
     await saved();
-    expect(leaving()).toBe(false);
+    await waitFor(() => expect(leaving()).toBe(false));
   });
 
   it('are asked about before signing out', async () => {
@@ -697,7 +697,7 @@ describe('a session changed on another device', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     expect(heading()).toHaveFocus();
     await waitFor(() => expect(items(rest)[0]!.sets).toBe(choice === 'Usar mis cambios' ? 4 : 9));
-    expect(leaving()).toBe(false);
+    await waitFor(() => expect(leaving()).toBe(false));
   });
 });
 
@@ -740,7 +740,7 @@ describe('a save whose answer was lost', () => {
     expect(sessionSaves(rest)).toHaveLength(1);
     expect(row('Press de banca')).toHaveTextContent('4 series');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(leaving()).toBe(false);
+    await waitFor(() => expect(leaving()).toBe(false));
   });
 
   it('shows what had arrived even if the screen never read it', async () => {
@@ -995,5 +995,149 @@ describe('what the sheets say', () => {
     expect(place).toHaveAttribute('role', 'status');
     await click('Bajar', dialog());
     expect(place).toHaveTextContent('Posición 2 de 2');
+  });
+});
+
+describe('reordering the exercises by holding one', () => {
+  beforeEach(() => open('/rutina/push?dia=1'));
+
+  const finger = { pointerId: 1, isPrimary: true, button: 0, clientX: 10 };
+  const HINT = 'Deja presionado un ejercicio para moverlo.';
+  const NAMES = ['Press de banca', 'Curl martillo', 'Plancha'];
+  const li = (name: string) => row(name).closest('li')!;
+  const sets = (rest: ReturnType<typeof createFakeRest>) => sessionSaves(rest).length;
+  const ids = (args: Record<string, unknown>) => (args.p_items as { id: string }[]).map((i) => i.id);
+
+  /** Three exercises, in rows of 60 px one under another: jsdom lays nothing out. */
+  async function three() {
+    const seed = data();
+    seed.ent_session_items.push(item('3', 'push', 'plank', 3));
+    const all = await setup(createFakeRest(seed));
+    screen.getAllByRole('listitem').forEach((element, i) => {
+      element.getBoundingClientRect = () => new DOMRect(0, i * 60, 300, 60);
+    });
+    return all;
+  }
+
+  /** Presses the row of an exercise, in its middle, for this long. */
+  async function hold(name: string, ms = 400) {
+    const clientY = NAMES.indexOf(name) * 60 + 30;
+    vi.useFakeTimers();
+    fireEvent.pointerDown(row(name), { ...finger, clientY });
+    await act(async () => void vi.advanceTimersByTime(ms));
+    vi.useRealTimers();
+    return {
+      to: (y: number) => fireEvent.pointerMove(window, { ...finger, clientY: y }),
+      release: () => {
+        fireEvent.pointerUp(window, finger);
+        fireEvent.click(row(name), { detail: 1 });
+      },
+    };
+  }
+
+  it('moves it where it is dropped, saving once, and says its new place', async () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    const { rest } = await three();
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+    const press = await hold('Press de banca');
+    expect(li('Press de banca')).toHaveClass('lifted');
+    expect(vibrate).toHaveBeenCalledOnce();
+    press.to(150);
+    expect(li('Curl martillo').style.transform).toBe('translateY(-60px)');
+    expect(li('Plancha').style.transform).toBe('translateY(-60px)');
+    expect(sets(rest)).toBe(0);
+    press.release();
+    expect(names()).toEqual(['Curl martillo', 'Plancha', 'Press de banca']);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Press de banca, posición 3 de 3')).toHaveAttribute('role', 'status');
+    await saved();
+    expect(sessionSaves(rest).map(ids)).toEqual([['2', '3', '1']]);
+    Reflect.deleteProperty(navigator, 'vibrate');
+  });
+
+  it('still opens an exercise with a tap', async () => {
+    const { user } = await three();
+    await user.click(row('Curl martillo'));
+    expect(dialog().getByRole('heading', { name: 'Curl martillo' })).toBeInTheDocument();
+  });
+
+  it('lifts nothing when the finger moves to scroll', async () => {
+    const { rest } = await three();
+    const press = await hold('Press de banca', 200);
+    press.to(50);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    expect(li('Press de banca')).not.toHaveClass('lifted');
+    press.to(150);
+    fireEvent.pointerUp(window, finger);
+    expect(names()).toEqual(NAMES);
+    expect(sets(rest)).toBe(0);
+  });
+
+  it('does not start from the buttons of the sets, however long they are held', async () => {
+    const { rest } = await three();
+    for (const name of ['Más series de Press de banca', 'Menos series de Press de banca']) {
+      vi.useFakeTimers();
+      fireEvent.pointerDown(screen.getByRole('button', { name }), { ...finger, clientY: 30 });
+      await act(async () => void vi.advanceTimersByTime(1000));
+      vi.useRealTimers();
+      expect(li('Press de banca')).not.toHaveClass('lifted');
+      fireEvent.pointerUp(window, finger);
+    }
+    expect(sets(rest)).toBe(0);
+  });
+
+  it.each([
+    ['dropped in its place', (release: () => void) => release()],
+    ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
+    ['a cancelled pointer', () => fireEvent.pointerCancel(window, finger)],
+  ])('changes and saves nothing: %s', async (how, end) => {
+    const { rest } = await three();
+    const press = await hold('Press de banca');
+    if (how !== 'dropped in its place') press.to(150);
+    end(press.release);
+    expect(li('Press de banca')).not.toHaveClass('lifted');
+    expect(li('Press de banca').style.transform).toBe('');
+    // The release still comes after Escape.
+    press.release();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(names()).toEqual(NAMES);
+    expect(sets(rest)).toBe(0);
+  });
+
+  it('gives up the drag when another change arrives, moving nothing', async () => {
+    const { rest } = await three();
+    const press = await hold('Press de banca');
+    press.to(150);
+    // Another device removes the second exercise.
+    rest.tables.ent_session_items = rest.tables.ent_session_items.filter((i) => i.id !== '2');
+    await readAgain();
+    await waitFor(() => expect(names()).toEqual(['Press de banca', 'Plancha']));
+    expect(li('Press de banca')).not.toHaveClass('lifted');
+    fireEvent.pointerUp(window, finger);
+    expect(names()).toEqual(['Press de banca', 'Plancha']);
+    expect(sets(rest)).toBe(0);
+  });
+
+  it('keeps the new order to send later when there is no connection', async () => {
+    const { rest, click } = await three();
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const press = await hold('Plancha');
+    press.to(10);
+    press.release();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Necesitas conexión para guardar cambios.');
+    expect(names()).toEqual(['Plancha', 'Press de banca', 'Curl martillo']);
+    expect(sets(rest)).toBe(0);
+    onLine.mockReturnValue(true);
+    await click('Reintentar');
+    await saved();
+    expect(sessionSaves(rest).map(ids)).toEqual([['3', '1', '2']]);
+  });
+
+  it('says how to move one only when there are two or more', async () => {
+    const seed = data();
+    seed.ent_session_items = [item('1', 'push', 'press', 1)];
+    await setup(createFakeRest(seed));
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
   });
 });

@@ -4,10 +4,12 @@ import { useAuth } from '@/auth/AuthProvider';
 import { BAD_LINK, NOT_CHANGED } from '@/auth/messages';
 import { useGym, useStaleNotice } from '@/gym/GymProvider';
 import { UnsavedNotices } from '@/gym/UnsavedNotices';
+import { SyncNotices } from '@/training/SyncNotices';
 import { Icon, type IconName } from '@/ui/icons';
 
 const SECTIONS: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Hoy', icon: 'navHoy' },
+  { to: '/cardio', label: 'Cardio', icon: 'navCardio' },
   { to: '/rutina', label: 'Rutina', icon: 'navRutina' },
 ];
 
@@ -76,6 +78,7 @@ export function Shell() {
           </div>
         )}
         <UnsavedNotices />
+        <SyncNotices />
         <div className="page" key={section}>
           <Outlet />
         </div>

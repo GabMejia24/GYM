@@ -11,6 +11,10 @@ type Tables = {
   ent_sessions: Row[];
   ent_session_items: Row[];
   ent_week: Row[];
+  /** As the phone sends them, plus `device` and `op`. */
+  ent_workouts: Row[];
+  ent_cardio: Row[];
+  ent_steps: Row[];
 };
 type Failure = { code: string; message: string };
 
@@ -45,6 +49,38 @@ const byPosition = (a: Row, b: Row) => Number(a.position) - Number(b.position);
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const nameOf = (row: Row) => String(row.name).trim().toLowerCase();
+const latestFirst = (a: Row, b: Row) => Date.parse(String(b.started_at)) - Date.parse(String(a.started_at));
+const refusal = (message: string): Failure => ({ code: 'P0001', message });
+
+/** A key that may be null has to be there all the same. */
+function requireKeys(row: Row, keys: string[]) {
+  if (keys.some((key) => !(key in row))) throw refusal('missing_value');
+}
+
+const exercisesOf = (workout: Row) => workout.exercises as (Row & { done: Row[] })[];
+
+/** Finished and not discarded, of the last 14 days. */
+function recentWorkouts(workouts: Row[]) {
+  const from = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return workouts
+    .filter((w) => w.finished_at && !w.discarded && String(w.date) >= from)
+    .sort(latestFirst)
+    .map(({ id, session_id, date }) => ({ id, session_id, date }));
+}
+
+/** For each exercise, the sets of the last finished workout that has any. */
+function lastTimes(workouts: Row[]) {
+  const found = new Map<unknown, Row>();
+  for (const workout of workouts.filter((w) => w.finished_at && !w.discarded).sort(latestFirst)) {
+    for (const exercise of [...exercisesOf(workout)].sort((a, b) => b.done.length - a.done.length)) {
+      if (!exercise.done.length || found.has(exercise.exercise_id)) continue;
+      const { exercise_id, measure, sets, reps_max } = exercise;
+      const done = exercise.done.map(({ weight, unit, reps }) => ({ weight, unit, reps }));
+      found.set(exercise_id, { exercise_id, date: workout.date, measure, sets, reps_max, done });
+    }
+  }
+  return [...found.values()];
+}
 
 /** Without a seed the account is new: nothing until `ent_start`. */
 export function createFakeRest(seed: Partial<Tables> = {}) {
@@ -54,12 +90,16 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
     ent_sessions: [],
     ent_session_items: [],
     ent_week: [],
+    ent_workouts: [],
+    ent_cardio: [],
+    ent_steps: [],
     ...structuredClone(seed),
   };
   const calls: { name: string; args: Row }[] = [];
   const failures = new Map<string, Failure>();
   const lost = new Set<string>();
   const held = new Map<string, (() => void)[]>();
+  let down = false;
 
   function checkName(rows: Row[], id: unknown, name: string) {
     if (rows.some((row) => row.id !== id && row.archived_at === null && nameOf(row) === name)) {
@@ -78,15 +118,72 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
   const functions: Record<string, (args: Row) => unknown> = {
     ent_load() {
       const [settings] = tables.ent_settings;
-      return {
-        settings: settings ? { unit: settings.unit, rest_seconds: settings.rest_seconds } : null,
+      return structuredClone({
+        settings: settings
+          ? {
+              unit: settings.unit,
+              rest_seconds: settings.rest_seconds,
+              bar_lb: settings.bar_lb ?? 45,
+              bar_kg: settings.bar_kg ?? 20,
+              plates_lb: settings.plates_lb ?? [45, 35, 25, 10, 5, 2.5],
+              plates_kg: settings.plates_kg ?? [25, 20, 15, 10, 5, 2.5, 1.25],
+            }
+          : null,
         exercises: [...tables.ent_exercises].sort(byName).map(exerciseJson),
         sessions: tables.ent_sessions
           .filter((s) => s.archived_at === null)
           .sort(byName)
           .map((s) => ({ id: s.id, name: s.name, optional: s.optional, revision: revisionOf(s), items: itemsOf(s.id) })),
         week: tables.ent_week.map(({ weekday, session_id }) => ({ weekday, session_id })),
-      };
+        open_workouts: tables.ent_workouts.filter((w) => !w.finished_at && !w.discarded).sort(latestFirst),
+        last_times: lastTimes(tables.ent_workouts),
+        recent_workouts: recentWorkouts(tables.ent_workouts),
+        cardio: tables.ent_cardio
+          .filter((c) => !c.deleted)
+          .sort(latestFirst)
+          .slice(0, 20),
+        steps: tables.ent_steps.map(({ date, steps, version }) => ({ date, steps, version })),
+      });
+    },
+    ent_save_workout(args) {
+      const workout = args.p_workout as Row;
+      if (!args.p_device || !args.p_op || !workout.id) throw refusal('missing_value');
+      const found = tables.ent_workouts.find((row) => row.id === workout.id);
+      if (found?.op === args.p_op) return 'saved';
+      if (found && !(args.p_known as unknown[] | null)?.includes(found.op)) {
+        throw refusal(found.device !== args.p_device ? 'other_device' : 'out_of_date');
+      }
+      requireKeys(workout, ['session_id', 'finished_at', 'feeling', 'exercises', 'week_plan']);
+      const exercises = exercisesOf(workout);
+      exercises.forEach((e) => requireKeys(e, ['checked_at']));
+      exercises.forEach((e) => e.done.forEach((set) => requireKeys(set, ['weight', 'rir'])));
+      if (exercises.length > 30 || exercises.some((e) => e.done.length > 20)) throw refusal('too_many_items');
+      if (workout.session_id && !tables.ent_sessions.some((s) => s.id === workout.session_id)) throw refusal('not_found');
+      if (exercises.some((e) => !tables.ent_exercises.some((x) => x.id === e.exercise_id))) throw refusal('not_found');
+      const row = { ...workout, device: args.p_device, op: args.p_op };
+      tables.ent_workouts = [...tables.ent_workouts.filter((w) => w !== found), row];
+      return 'saved';
+    },
+    ent_save_cardio(args) {
+      const entry = args.p_cardio as Row;
+      if (!args.p_op || !entry.id) throw refusal('missing_value');
+      const found = tables.ent_cardio.find((row) => row.id === entry.id);
+      if (found?.op === args.p_op) return 'saved';
+      if (found && !(args.p_known as unknown[] | null)?.includes(found.op)) throw refusal('out_of_date');
+      tables.ent_cardio = [...tables.ent_cardio.filter((c) => c !== found), { ...entry, op: args.p_op }];
+      return 'saved';
+    },
+    ent_save_steps({ p_date, p_version, p_steps }) {
+      if (!p_date || !p_version || p_steps === null) throw refusal('missing_value');
+      const found = tables.ent_steps.find((row) => row.date === p_date);
+      if (found && Number(found.version) >= Number(p_version)) return 'older';
+      tables.ent_steps = [...tables.ent_steps.filter((s) => s !== found), { date: p_date, version: p_version, steps: p_steps }];
+      return 'saved';
+    },
+    ent_save_plates({ p_unit, p_bar, p_plates }) {
+      const [settings] = tables.ent_settings;
+      if (!settings) throw refusal('not_found');
+      Object.assign(settings, { [`bar_${p_unit}`]: p_bar, [`plates_${p_unit}`]: p_plates });
     },
     ent_start() {
       if (tables.ent_settings.length) return;
@@ -95,7 +192,7 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
     },
     ent_save_settings(args) {
       if (!tables.ent_settings.length) throw { code: 'P0001', message: 'not_found' };
-      tables.ent_settings = [{ unit: args.p_unit, rest_seconds: args.p_rest_seconds }];
+      tables.ent_settings = [{ ...tables.ent_settings[0], unit: args.p_unit, rest_seconds: args.p_rest_seconds }];
     },
     ent_save_exercise(args) {
       const rows = tables.ent_exercises;
@@ -165,6 +262,7 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
     const url = new URL(String(input));
     const name = url.pathname.split('/').at(-1)!;
     const args = init?.body ? (JSON.parse(String(init.body)) as Row) : {};
+    if (down) throw new TypeError('Failed to fetch');
     calls.push({ name, args });
     const waiting = held.get(name);
     if (waiting) await new Promise<void>((resolve) => waiting.push(resolve));
@@ -201,6 +299,10 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
     /** The next request of this name is refused, and nothing changes. */
     fail(name: string, failure: Failure = { code: 'XX000', message: 'boom' }) {
       failures.set(name, failure);
+    },
+    /** While false no request reaches the server. */
+    network(up: boolean) {
+      down = !up;
     },
     /** The next change of this name is saved, but its answer never arrives. */
     lose(name: string) {

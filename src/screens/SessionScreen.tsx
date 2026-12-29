@@ -11,6 +11,7 @@ import { ItemSheet } from '@/gym/sheets/ItemSheet';
 import { PickExerciseSheet } from '@/gym/sheets/PickExerciseSheet';
 import { RenameSheet } from '@/gym/sheets/RenameSheet';
 import type { Session, SessionItem } from '@/gym/types';
+import { reordered, useReorder } from '@/gym/useReorder';
 import { useSessionDraft } from '@/gym/useSessionDraft';
 import { Screen } from '@/screens/Screen';
 
@@ -44,6 +45,8 @@ function Editor({ session }: { session: Session }) {
   const [removed, setRemoved] = useState<{ item: SessionItem; index: number; name: string } | null>(null);
   /** The id of what takes the focus once it is on screen. */
   const [focus, setFocus] = useState('');
+  /** The new place of what was dragged, for who cannot see it. */
+  const [moved, setMoved] = useState('');
   const undoButton = useRef<HTMLButtonElement>(null);
 
   // After the sheet that goes has given the focus away.
@@ -68,6 +71,15 @@ function Editor({ session }: { session: Session }) {
 
   const setItems = (next: SessionItem[]) => change({ ...draft, items: next });
   const setItem = (next: SessionItem) => setItems(items.map((item) => (item.id === next.id ? next : item)));
+
+  const { rowProps } = useReorder({
+    count: items.length,
+    onMove: (from, to) => {
+      setItems(reordered(items, from, to));
+      const name = exerciseOf(items[from]!)?.name;
+      setMoved(`${name}, posición ${to + 1} de ${items.length}`);
+    },
+  });
 
   function move(index: number, direction: 1 | -1) {
     const next = [...items];
@@ -122,7 +134,7 @@ function Editor({ session }: { session: Session }) {
                 if (!exercise) return null;
                 const series = `series de ${exercise.name}`;
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} {...rowProps(index)}>
                     <button id={`item-${item.id}`} className="pick what" type="button" onClick={() => setOpenId(item.id)}>
                       <span className="name">{exercise.name}</span>
                       <small>
@@ -148,6 +160,11 @@ function Editor({ session }: { session: Session }) {
             <p className="empty none">Todavía no tiene ejercicios.</p>
           )}
         </div>
+        {items.length > 1 && <p className="muted">Deja presionado un ejercicio para moverlo.</p>}
+        {/* Always there, so that what it comes to say is announced. */}
+        <p className="announce" role="status">
+          {moved}
+        </p>
         {removed && (
           <div className="undo">
             {gone ? (

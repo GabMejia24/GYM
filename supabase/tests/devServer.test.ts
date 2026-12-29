@@ -30,7 +30,7 @@ it('serves the app flows to the real Supabase client', async () => {
     // A function without arguments that answers jsonb.
     const loaded = await client.rpc('ent_load');
     expect(loaded).toMatchObject({ error: null, status: 200 });
-    expect(loaded.data.settings).toEqual({ unit: 'lb', rest_seconds: 90 });
+    expect(loaded.data.settings).toMatchObject({ unit: 'lb', rest_seconds: 90, bar_lb: 45 });
     expect(loaded.data.exercises).toHaveLength(49);
 
     // A list goes as jsonb, with a null inside.
@@ -56,6 +56,35 @@ it('serves the app flows to the real Supabase client', async () => {
     expect((await client.rpc('ent_set_day', { p_weekday: 1, p_session_id: null })).error).toBeNull();
     expect((await client.rpc('ent_load')).data.week).toEqual([]);
 
+    // What stage 2 sends: a document as jsonb, a list of numbers and a bigint.
+    const workout = {
+      id: randomUUID(),
+      session_id: session.p_id,
+      session_name: 'Empuje',
+      date: '2026-12-01',
+      started_at: '2026-12-01T10:00:00.000Z',
+      finished_at: null,
+      discarded: false,
+      week_plan: [session.p_id],
+      feeling: null,
+      note: '',
+      exercises: [],
+    };
+    const send = { p_device: randomUUID(), p_op: randomUUID(), p_known: [] as string[], p_workout: workout };
+    expect(await client.rpc('ent_save_workout', send)).toMatchObject({ error: null, data: 'saved' });
+    // A list of uuids, with the op the first one left.
+    const next = { ...send, p_op: randomUUID(), p_known: [send.p_op] };
+    expect(await client.rpc('ent_save_workout', next)).toMatchObject({ error: null, data: 'saved' });
+    const late = await client.rpc('ent_save_workout', send);
+    expect(late.error).toMatchObject({ code: 'P0001', message: 'out_of_date' });
+    const plates = { p_unit: 'kg', p_bar: 15, p_plates: [20, 1.25] };
+    expect(await client.rpc('ent_save_plates', plates)).toMatchObject({ error: null, status: 204 });
+    const steps = { p_date: new Date().toISOString().slice(0, 10), p_version: 1_800_000_000_000, p_steps: 10 };
+    expect(await client.rpc('ent_save_steps', steps)).toMatchObject({ error: null, data: 'saved' });
+    const after = (await client.rpc('ent_load')).data;
+    expect(after.settings).toMatchObject({ bar_kg: 15, plates_kg: [20, 1.25] });
+    expect(after.open_workouts).toMatchObject([{ id: workout.id, device: send.p_device, op: next.p_op }]);
+
     // Grants are the real ones: the tables are closed and the helpers are not callable.
     expect((await client.from('ent_sessions').select('id')).error?.code).toBe('42501');
     const direct = await client.from('ent_sessions').insert({ id: randomUUID(), name: 'Otra' });
@@ -69,12 +98,16 @@ it('serves the app flows to the real Supabase client', async () => {
   }
 }, 60_000);
 
-it('seeds two made-up sessions on their days', async () => {
+it('seeds two made-up sessions on their days, with some training done', async () => {
   const server = await startServer({ port: 0, seed: true });
   try {
     const client = connect(server.url);
     await client.auth.signInWithPassword(credentials);
-    const { sessions, week } = (await client.rpc('ent_load')).data as {
+    const { sessions, week, last_times, open_workouts, cardio, steps } = (await client.rpc('ent_load')).data as {
+      last_times: unknown[];
+      open_workouts: unknown[];
+      cardio: unknown[];
+      steps: unknown[];
       sessions: { id: string; name: string; items: unknown[] }[];
       week: unknown[];
     };
@@ -86,6 +119,10 @@ it('seeds two made-up sessions on their days', async () => {
       { weekday: 4, session_id: push!.id },
     ]);
     for (const { items } of sessions) expect(items.length).toBeGreaterThan(0);
+    expect(last_times).toHaveLength(push!.items.length);
+    expect(open_workouts).toEqual([]);
+    expect(cardio).toHaveLength(1);
+    expect(steps).toHaveLength(1);
   } finally {
     await server.close();
   }

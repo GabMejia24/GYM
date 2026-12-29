@@ -53,7 +53,7 @@ async function setup() {
   render(
     <MemoryRouter>
       <AuthProvider client={auth.client} sessions={createSessionGuard(createSafeStorage(), 'entreno-test')}>
-        <GymProvider client={rest.client} signedIn={async () => true}>
+        <GymProvider userId="user-a" client={rest.client} signedIn={async () => true}>
           <Harness />
         </GymProvider>
       </AuthProvider>

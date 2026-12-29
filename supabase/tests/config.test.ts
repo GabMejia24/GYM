@@ -552,6 +552,19 @@ describe('session revisions', () => {
   });
 });
 
+/** What ent_load answers to an account that has not started. */
+const NOT_STARTED = {
+  settings: null,
+  exercises: [],
+  sessions: [],
+  week: [],
+  open_workouts: [],
+  last_times: [],
+  recent_workouts: [],
+  cardio: [],
+  steps: [],
+};
+
 describe('loading', () => {
   interface Snapshot {
     settings: unknown;
@@ -564,7 +577,7 @@ describe('loading', () => {
 
   it('has null settings and empty lists for an account that has not started', async () => {
     const { db } = context();
-    expect(await load(db)).toEqual({ settings: null, exercises: [], sessions: [], week: [] });
+    expect(await load(db)).toEqual(NOT_STARTED);
   });
 
   it('returns everything of the account in one answer, and nothing of another', async () => {
@@ -581,7 +594,14 @@ describe('loading', () => {
     await setDay(db, 1, push);
 
     const data = await load(db);
-    expect(data.settings).toEqual({ unit: 'kg', rest_seconds: 120 });
+    expect(data.settings).toEqual({
+      unit: 'kg',
+      rest_seconds: 120,
+      bar_lb: 45,
+      bar_kg: 20,
+      plates_lb: [45, 35, 25, 10, 5, 2.5],
+      plates_kg: [25, 20, 15, 10, 5, 2.5, 1.25],
+    });
     expect(data.exercises).toHaveLength(49);
     expect(data.exercises.filter((e) => e.archived).map((e) => e.id)).toEqual([spare]);
     expect(data.exercises.find((e) => e.name === 'Plancha')).toEqual({
@@ -604,7 +624,7 @@ describe('loading', () => {
       { weekday: 1, session_id: push },
       { weekday: 4, session_id: push },
     ]);
-    expect(await load(db, USER_B)).toEqual({ settings: null, exercises: [], sessions: [], week: [] });
+    expect(await load(db, USER_B)).toEqual(NOT_STARTED);
   });
 });
 

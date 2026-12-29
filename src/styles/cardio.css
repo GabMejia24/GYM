@@ -1,0 +1,93 @@
+/* Cardio and the steps of today. */
+
+.stopwatch {
+  padding: 6px 0;
+  /* The viewport limit keeps "10:00:00" whole on narrow phones. */
+  font-size: min(4.25rem, 17vw);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.paused,
+.said {
+  text-align: center;
+}
+
+/* Nothing said takes no room; it stays in the page to be heard when it is. */
+.stack > .said:empty {
+  margin-top: -14px;
+}
+
+.watch {
+  display: grid;
+  gap: 10px;
+}
+
+.watch.going {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.watch.going .button {
+  min-height: 58px;
+  padding-inline: 8px;
+}
+
+.page > .steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.steps .what {
+  flex: 1;
+}
+
+.steps > .what h2,
+.recent h2 {
+  font-size: 1.125rem;
+}
+
+.steps .button {
+  flex: none;
+  margin-top: 0;
+}
+
+.tip {
+  padding: 6px 0;
+  font-size: 0.875rem;
+}
+
+/* A number is never broken: "200,000" fits beside the button at 320px. */
+.count {
+  white-space: nowrap;
+  font-size: min(2.5rem, 9.5vw);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+}
+
+.length {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.field.big-number input {
+  min-height: 48px;
+  font-size: 2rem;
+  font-weight: 700;
+}

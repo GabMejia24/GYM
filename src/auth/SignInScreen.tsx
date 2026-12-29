@@ -3,6 +3,7 @@ import { type Outcome, useAuth } from '@/auth/AuthProvider';
 import { BAD_LINK } from '@/auth/messages';
 import { EntryLayout } from '@/auth/EntryLayout';
 import { APP_NAME } from '@/lib/edition';
+import { holdsUnsent } from '@/offline/outbox';
 
 export function SignInScreen({ allowSignup }: { allowSignup: boolean }) {
   const { signIn, signUp, requestReset, linkError } = useAuth();
@@ -46,6 +47,8 @@ export function SignInScreen({ allowSignup }: { allowSignup: boolean }) {
         Tu semana de entreno, <br />
         en un solo lugar.
       </p>
+      {/* Leaving the account removes nothing: only that it is there is said, never what it is. */}
+      {holdsUnsent() && <p className="muted">Lo que anotaste sigue en este teléfono.</p>}
       {linkError && !outcome && (
         <p className="message" role="alert">
           {BAD_LINK} Pide uno nuevo con «Olvidé mi contraseña».

@@ -3,6 +3,8 @@ import '@/styles/base.css';
 import '@/styles/motion.css';
 import '@/styles/routine.css';
 import '@/styles/today.css';
+import '@/styles/training.css';
+import '@/styles/cardio.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/App';
@@ -12,6 +14,7 @@ import { authStorageKey } from '@/auth/storageKey';
 import { readConfig } from '@/lib/config';
 import { dropOldCaches } from '@/lib/oldCaches';
 import { createSupabaseClient } from '@/lib/supabase';
+import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { UpdatePrompt } from '@/shell/UpdatePrompt';
 
 void dropOldCaches();
@@ -34,14 +37,17 @@ const client = config.ok ? createSupabaseClient(config.url, config.key, { storag
 createRoot(root).render(
   <>
     <UpdatePrompt />
-    <StrictMode>
-      <App
-        config={config}
-        client={client}
-        link={link}
-        sessions={sessions}
-        allowSignup={import.meta.env.VITE_ALLOW_SIGNUP === 'true'}
-      />
-    </StrictMode>
+    {/* The update notice stays outside: a newer version may be what fixes it. */}
+    <ErrorBoundary>
+      <StrictMode>
+        <App
+          config={config}
+          client={client}
+          link={link}
+          sessions={sessions}
+          allowSignup={import.meta.env.VITE_ALLOW_SIGNUP === 'true'}
+        />
+      </StrictMode>
+    </ErrorBoundary>
   </>,
 );

@@ -1,0 +1,445 @@
+/* Entrenar: one exercise, its sets as squares, and the main button under the thumb. */
+
+.screen.train {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  max-width: 560px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(12px + env(safe-area-inset-top)) 18px 0;
+  /* An exercise sliding in would make the screen scroll sideways to it. Unlike hidden, keeps the foot stuck. */
+  overflow-x: clip;
+}
+
+.train > .card,
+.train > .notice {
+  margin: 0;
+}
+
+.train a.button {
+  padding-inline: 16px;
+}
+
+.train-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.train-head .session {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.train-head a {
+  flex: none;
+  text-decoration: none;
+}
+
+.clock {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Each exercise is a group of squares, filling up as its sets are done. */
+.strip {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 9px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.strip button {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+.strip button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A square is drawn with a border, which forced colours keep. */
+.strip i {
+  flex: 1;
+  min-width: 0;
+  border-top: 14px solid var(--empty);
+  border-radius: 4px;
+}
+
+.strip [aria-current] i {
+  border-color: var(--field-border);
+}
+
+.strip i.on {
+  border-color: var(--seal);
+}
+
+.strip .skipped i:not(.on) {
+  border-top-width: 4px;
+}
+
+.exercise {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: from-side var(--motion) var(--ease) backwards;
+}
+
+@keyframes from-side {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+
+.exercise h1 {
+  font-size: min(1.7rem, 11vw);
+  overflow-wrap: anywhere;
+}
+
+.exercise h1 + p {
+  margin-top: 4px;
+}
+
+.sets {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 14px;
+  border-radius: 14px;
+  background: var(--sheet);
+  font-size: 1.0625rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.set .value {
+  flex: 1;
+  min-width: 0;
+}
+
+.set small {
+  color: var(--muted);
+}
+
+.set.todo {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+}
+
+.square {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--empty);
+  border-radius: 7px;
+}
+
+.square.on {
+  border-color: var(--seal);
+  background: var(--seal);
+}
+
+.square.on::after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-bottom: 2px;
+  border: solid var(--on-seal);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+
+.stamped .square {
+  animation: stamp var(--motion-slow) var(--ease);
+}
+
+@keyframes stamp {
+  from {
+    transform: scale(1.7);
+  }
+}
+
+.now {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: var(--sheet);
+}
+
+.now-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.now-title h2 {
+  font-size: 1.125rem;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 62px;
+  align-items: center;
+  gap: 8px;
+}
+
+.step > button {
+  height: 62px;
+  border-radius: 18px;
+  background: var(--tile);
+  font-size: 1.875rem;
+  line-height: 1;
+}
+
+.step label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.step input:disabled {
+  opacity: 0.6;
+}
+
+.step input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font-size: 2.75rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stays at the bottom, within reach of the thumb. */
+.foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 10px;
+  margin: auto -18px 0;
+  padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+  background: var(--paper);
+}
+
+.foot .button.main-action {
+  min-height: 58px;
+}
+
+.rest {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  padding: 7px 8px 9px 14px;
+  border-radius: 18px;
+  background: var(--sheet);
+}
+
+.rest b {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 44px;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rest button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--tint);
+  font-weight: 600;
+}
+
+/* How much is left. */
+.rest .bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--ink);
+  transform-origin: left;
+}
+
+/* The finish screen. */
+.train .header ~ * {
+  margin-top: 14px;
+}
+
+/* Nothing interrupts a workout: the new version waits for the other screens. */
+html:has(.train) .update {
+  display: none;
+}
+
+/* A focused field ends up above the button, not behind it. */
+html:has(.train) {
+  scroll-padding-bottom: 170px;
+}
+
+/* Low screens. */
+@media (max-height: 44em) {
+  .step > button {
+    height: 54px;
+  }
+
+  .step input {
+    height: 42px;
+    font-size: 2.25rem;
+  }
+
+  .set {
+    min-height: 44px;
+  }
+}
+
+/* Narrow ones: "1000,5" still fits between the two buttons. */
+@media (max-width: 22em) {
+  .step input {
+    font-size: 2.125rem;
+  }
+}
+
+/* Very short ones, such as with the keyboard open: the button stops covering what is typed. */
+@media (max-height: 31em) {
+  .foot {
+    position: static;
+  }
+
+  html:has(.train) {
+    scroll-padding-bottom: 12px;
+  }
+}
+
+/* "Más" beside the name, below it when there is no room for a whole word of it. */
+.exercise-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px 12px;
+}
+
+.exercise-head h1 {
+  flex: 1;
+  min-width: min(100%, 9ch);
+}
+
+.exercise-head h1 + button {
+  flex: none;
+}
+
+.limit:empty {
+  position: absolute;
+}
+
+.plates {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+
+.plates .drawing {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-height: 72px;
+}
+
+.plates i {
+  width: 14px;
+  border-radius: 4px;
+  background: var(--muted);
+}
+
+.plates u {
+  width: 28px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--empty);
+}
+
+.choice-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+
+.totals dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.totals dd {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals .clock {
+  color: var(--ink);
+}
+
+/* Narrow: the word goes, which the countdown says for itself, and the two buttons stay whole. */
+@media (max-width: 22em) {
+  .rest {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .rest .muted {
+    display: none;
+  }
+}

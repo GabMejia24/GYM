@@ -3,16 +3,31 @@ import type { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { fails, insert, publicTables, run, useDb, USER_A, USER_B } from './helpers';
 
-const TABLES = ['ent_exercises', 'ent_session_items', 'ent_sessions', 'ent_settings', 'ent_week'];
+const TABLES = [
+  'ent_cardio',
+  'ent_exercises',
+  'ent_session_items',
+  'ent_sessions',
+  'ent_sets',
+  'ent_settings',
+  'ent_steps',
+  'ent_week',
+  'ent_workout_exercises',
+  'ent_workouts',
+];
 
 /** The only functions a signed-in user may call, all of them security definer. */
 const CALLABLE = [
   'ent_archive_exercise',
   'ent_archive_session',
   'ent_load',
+  'ent_save_cardio',
   'ent_save_exercise',
+  'ent_save_plates',
   'ent_save_session',
   'ent_save_settings',
+  'ent_save_steps',
+  'ent_save_workout',
   'ent_set_day',
   'ent_start',
 ];
@@ -24,13 +39,31 @@ interface Owned {
   spare: string;
   session: string;
   item: string;
+  device: string;
+  workout: string;
+  workoutExercise: string;
+  set: string;
+  cardio: string;
+  /** The stored change of the workout and of the cardio entry. */
+  op: string;
 }
 
 /** A row in every table. */
 async function seedUser(db: PGlite, user: string): Promise<Owned> {
   await db.query('insert into auth.users (id) values ($1)', [user]);
   const own = { user_id: user };
-  const owned: Owned = { exercise: randomUUID(), spare: randomUUID(), session: randomUUID(), item: randomUUID() };
+  const owned: Owned = {
+    exercise: randomUUID(),
+    spare: randomUUID(),
+    session: randomUUID(),
+    item: randomUUID(),
+    device: randomUUID(),
+    workout: randomUUID(),
+    workoutExercise: randomUUID(),
+    set: randomUUID(),
+    cardio: randomUUID(),
+    op: randomUUID(),
+  };
   const exercise = { ...own, muscle: 'back', equipment: 'barbell' };
   await insert(db, 'ent_settings', own);
   await insert(db, 'ent_exercises', { ...exercise, id: owned.exercise, name: 'Remo' });
@@ -47,6 +80,51 @@ async function seedUser(db: PGlite, user: string): Promise<Owned> {
     reps_max: 12,
   });
   await insert(db, 'ent_week', { ...own, weekday: 1, session_id: owned.session });
+  const when = { date: '2026-12-01', started_at: '2026-12-01T10:00:00Z' };
+  await insert(db, 'ent_workouts', {
+    ...own,
+    ...when,
+    id: owned.workout,
+    device: owned.device,
+    op: owned.op,
+    session_id: owned.session,
+    session_name: 'Tirón',
+    discarded: false,
+  });
+  await insert(db, 'ent_workout_exercises', {
+    ...own,
+    id: owned.workoutExercise,
+    workout_id: owned.workout,
+    exercise_id: owned.exercise,
+    position: 1,
+    measure: 'reps',
+    per_side: false,
+    sets: 3,
+    reps_min: 8,
+    reps_max: 12,
+    rest_seconds: 90,
+    skipped: false,
+  });
+  await insert(db, 'ent_sets', {
+    ...own,
+    id: owned.set,
+    workout_exercise_id: owned.workoutExercise,
+    position: 1,
+    unit: 'lb',
+    reps: 8,
+    done_at: '2026-12-01T10:05:00Z',
+  });
+  await insert(db, 'ent_cardio', {
+    ...own,
+    ...when,
+    id: owned.cardio,
+    op: owned.op,
+    activity: 'walk',
+    seconds: 60,
+    manual: true,
+    deleted: false,
+  });
+  await insert(db, 'ent_steps', { ...own, date: '2026-12-01', version: 1, steps: 100 });
   return owned;
 }
 
@@ -70,6 +148,46 @@ const WRITES: Record<string, Call> = {
   ent_save_session: (o) => ["select public.ent_save_session($1, 1, 'X', false, '[]')", [o.session]],
   ent_archive_session: (o) => ['select public.ent_archive_session($1)', [o.session]],
   ent_set_day: (o) => ['select public.ent_set_day(2, $1)', [o.session]],
+  ent_save_workout: (o) => [
+    'select public.ent_save_workout($1, $2, $3, $4)',
+    [
+      o.device,
+      randomUUID(),
+      `{${o.op}}`,
+      JSON.stringify({
+        id: o.workout,
+        session_id: o.session,
+        session_name: 'X',
+        date: '2026-12-02',
+        started_at: '2026-12-02T10:00:00Z',
+        finished_at: null,
+        discarded: false,
+        week_plan: [],
+        feeling: null,
+        note: '',
+        exercises: [],
+      }),
+    ],
+  ],
+  ent_save_cardio: (o) => [
+    'select public.ent_save_cardio($1, $2, $3)',
+    [
+      randomUUID(),
+      `{${o.op}}`,
+      JSON.stringify({
+        id: o.cardio,
+        activity: 'run',
+        date: '2026-12-02',
+        started_at: '2026-12-02T10:00:00Z',
+        seconds: 90,
+        manual: false,
+        deleted: false,
+      }),
+    ],
+  ],
+  // These two only reach the rows of whoever calls them: there is no id to borrow.
+  ent_save_steps: () => ["select public.ent_save_steps('2026-12-01', 2, 500)", []],
+  ent_save_plates: () => ["select public.ent_save_plates('lb', 35, '{45,5}')", []],
 };
 
 const itemList = (id: string, exercise: string) =>
@@ -203,6 +321,10 @@ describe('every table', () => {
   it.each([
     ['ent_session_items', 'exercise_id'],
     ['ent_week', 'session_id'],
+    ['ent_workouts', 'session_id'],
+    ['ent_workout_exercises', 'exercise_id'],
+    ['ent_workout_exercises', 'workout_id'],
+    ['ent_sets', 'workout_exercise_id'],
   ])('has an index of %s that starts with %s', async (table, column) => {
     const { rows } = await context().db.query(
       `select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
@@ -249,6 +371,18 @@ describe('every function', () => {
     const loaded = (await run<{ data: string }>(db, b, LOAD)).rows[0]!.data;
     expect(loaded).toContain(data.b.session);
     for (const id of Object.values(data.a)) expect(loaded).not.toContain(id);
+    // Ids of the training of A inside a workout or an entry of B.
+    const [sql, [device, op, known, document]] = WRITES.ent_save_workout!(data.b) as [string, string[]];
+    const mine = JSON.parse(document!) as object;
+    const planned = { exercise_id: data.b.spare, measure: 'reps', per_side: false, sets: 1, reps_min: 1, reps_max: 1 };
+    for (const [id, set] of [
+      [data.a.workoutExercise, randomUUID()],
+      [randomUUID(), data.a.set],
+    ]) {
+      const done = [{ id: set, weight: null, unit: 'lb', reps: 1, rir: null, done_at: '2026-12-02T10:00:00Z' }];
+      const exercises = [{ ...planned, id, rest_seconds: 0, skipped: false, checked_at: null, note: '', done }];
+      await fails(db, b, sql, [device, op, known, JSON.stringify({ ...mine, exercises })], 'P0001', 'not_found');
+    }
     // Rest on the same weekday only reaches the week of B.
     await run(db, b, 'select public.ent_set_day(1, null)');
     expect(await snapshot(db, USER_A)).toEqual(before);

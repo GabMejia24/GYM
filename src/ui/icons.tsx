@@ -15,10 +15,25 @@ const ICONS = {
     strokeWidth: 2,
     body: <path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4" />,
   },
+  navCardio: {
+    viewBox: '0 0 24 24',
+    strokeWidth: 2,
+    body: (
+      <>
+        <circle cx="12" cy="13.5" r="7.5" />
+        <path d="M12 13.5V9.5M9.5 2.5h5" />
+      </>
+    ),
+  },
   navRutina: {
     viewBox: '0 0 24 24',
     strokeWidth: 2,
     body: <path d="M3 12h18M6 7v10M18 7v10M9 9v6M15 9v6" />,
+  },
+  close: {
+    viewBox: '0 0 24 24',
+    strokeWidth: 2,
+    body: <path d="M6 6l12 12M18 6L6 18" />,
   },
   navAjustes: {
     viewBox: '0 0 24 24',
