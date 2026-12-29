@@ -11,6 +11,7 @@ const SECTIONS: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Hoy', icon: 'navHoy' },
   { to: '/cardio', label: 'Cardio', icon: 'navCardio' },
   { to: '/rutina', label: 'Rutina', icon: 'navRutina' },
+  { to: '/progreso', label: 'Progreso', icon: 'navProgress' },
 ];
 
 /**

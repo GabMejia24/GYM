@@ -25,6 +25,7 @@ const ICONS = {
       </>
     ),
   },
+  navProgress: { viewBox: '0 0 24 24', strokeWidth: 2, body: <path d="M3 4v16h18M6 15l5-6 4 3 6-8" /> },
   navRutina: {
     viewBox: '0 0 24 24',
     strokeWidth: 2,

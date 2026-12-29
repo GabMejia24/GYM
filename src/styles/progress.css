@@ -1,0 +1,37 @@
+.progress-number {
+  font: 700 1.85rem var(--font-title);
+  letter-spacing: -0.04em;
+}
+.progress-line, .progress-week {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.progress-week {
+  font-size: .875rem;
+}
+.progress-week > div {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+.progress-week i {
+  display: grid;
+  place-items: center;
+  width: clamp(14px, 4vw, 22px);
+  aspect-ratio: 1;
+  background: var(--seal);
+  border-radius: var(--radius-tile);
+  font-style: normal;
+  color: var(--on-seal);
+}
+.progress-week i:empty {
+  background: var(--empty);
+}
+.progress-week small {
+  color: var(--muted);
+  min-width: 4em;
+  text-align: right;
+}

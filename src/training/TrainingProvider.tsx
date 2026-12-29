@@ -33,6 +33,7 @@ import { copyWorkout, finish as finished, mergeWorkout, startWorkout } from '@/t
 export type Conflict = { doc: Kept; ways: WayOut[] };
 
 type Training = {
+  local: Kept[];
   /** Started on this phone, or taken over, and not finished. */
   open: Workout | null;
   /** Open on another phone, as the server has it. */
@@ -328,6 +329,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     const other = openElsewhere(docs, data, device, readSince);
     const refused = docs.filter((doc) => doc.refused !== undefined);
     return {
+      local: docs.filter(doc=>!isSettled(doc,readSince)),
       open: openWorkout(docs, data, device, readSince)?.workout ?? null,
       elsewhere: other?.workout ?? null,
       // Of the copy on screen, not of one read since: that is what the user was shown.

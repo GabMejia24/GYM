@@ -346,7 +346,7 @@ describe('navigation', () => {
   it('has Hoy and Rutina in the bar, and Ajustes from Hoy', async () => {
     const { user } = setup({ signedIn: true });
     const nav = await screen.findByRole('navigation');
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Hoy', 'Cardio', 'Rutina']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Hoy', 'Cardio', 'Rutina', 'Progreso']);
     expect(within(nav).getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/');
     expect(within(nav).getByRole('link', { name: 'Rutina' })).toHaveAttribute('href', '/rutina');
     const settings = screen.getByRole('link', { name: 'Ajustes' });
@@ -360,6 +360,7 @@ describe('navigation', () => {
   it.each([
     ['Hoy', '/'],
     ['Rutina', '/rutina'],
+    ['Progreso', '/progreso'],
   ])('opens %s with its title and marks its tab', async (name, path) => {
     window.history.replaceState(null, '', path);
     setup({ signedIn: true });

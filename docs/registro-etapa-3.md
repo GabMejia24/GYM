@@ -36,3 +36,9 @@ Punto de partida bfeb757 comprobado frente a db18a47. Tipos y 1162 pruebas corre
 - Hecho y decisiones: API, copia opcional y servidor de pruebas, sin cambiar VERSION.
 - Tipos correctos y 1176 pruebas superadas. Aislamiento y borrado de copia, daño y precisión del cursor.
 - Límites: los indicados arriba.
+
+### T4. Progreso
+- Commit: Show consistency and accessible exercise charts in Progress
+- Hecho y decisiones: Gráfica SVG, selector, constancia y máximos históricos. Repeticiones al peso máximo como en el boceto. Actualizadas las listas de pestañas e iconos.
+- Tipos correctos y 1180 pruebas superadas. Ruta, estados vacíos, un punto sin línea y plan guardado.
+- Límites: revisión visual en T10.

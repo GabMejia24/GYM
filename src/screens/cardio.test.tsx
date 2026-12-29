@@ -112,7 +112,7 @@ describe('the cardio tab', () => {
   it('sits between Hoy and Rutina', async () => {
     await setup('/');
     const nav = within(screen.getByRole('navigation'));
-    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['Hoy', 'Cardio', 'Rutina']);
+    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['Hoy', 'Cardio', 'Rutina', 'Progreso']);
     await userEvent.setup().click(nav.getByRole('link', { name: 'Cardio' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cardio');
     expect(nav.getByRole('link', { name: 'Cardio' })).toHaveAttribute('aria-current', 'page');

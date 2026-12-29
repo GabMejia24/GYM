@@ -1,0 +1,37 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import { App } from '@/App';
+import { createFakeRest, exerciseRow } from '@/test/fakeRest';
+import { createFakeAuth, session } from '@/test/fakeAuth';
+import { localDate } from '@/training/workout';
+
+const date=localDate(new Date());
+const at=date+'T09:00:00.000Z';
+function visit(id:string) {
+  return {id,device:'other',op:'old',session_id:'s',session_name:'Sesión '+id,date,started_at:at,
+    finished_at:date+'T09:30:00.000Z',discarded:false,week_plan:['s'],feeling:'good',note:'Nota',
+    exercises:[{id:'slot',exercise_id:'x',measure:'reps',sets:1,reps_min:5,reps_max:8,rest_seconds:90,
+      per_side:true,skipped:true,note:'',checked_at:null,
+      done:[{id:'set',weight:40,unit:'lb',reps:8,rir:1,done_at:at}]}]};
+}
+function setup(count=1,path='/progreso') {
+  const rest=createFakeRest({ent_settings:[{unit:'lb',rest_seconds:90}],
+    ent_sessions:[{id:'s',name:'Actual',optional:false,archived_at:null}],
+    ent_exercises:[exerciseRow('x','Remo')],ent_workouts:Array.from({length:count},(_,i)=>visit(String(i)))});
+  window.history.replaceState(null,'',path);
+  render(<App config={{ok:true,url:'https://example.supabase.co',key:'test'}}
+    client={{...createFakeAuth(session).client,...rest.client}}/>);
+  return rest;
+}
+it('shows a single accessible point and counts the saved plan',async()=>{
+  setup();
+  const chart=await screen.findByRole('img',{name:/Peso máximo por entreno.*40 lb/});
+  expect(chart.querySelector('polyline')).toBeNull();
+  expect(screen.getByText('1 de 1')).toBeVisible();
+  fireEvent.click(screen.getByText('Ver todo'));
+  expect(screen.getByText('Todo el historial')).toBeVisible();
+});
+it('starts with an explanation when there are no visits',async()=>{
+  setup(0);
+  expect(await screen.findByText(/Aquí verás tu progreso/)).toBeVisible();
+});
