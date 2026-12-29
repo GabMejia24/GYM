@@ -24,3 +24,9 @@ Punto de partida bfeb757 comprobado frente a db18a47. Tipos y 1162 pruebas corre
 - Hecho y decisiones: Reglas puras y pruebas escritas primero.
 - Tipos correctos y 1173 pruebas superadas. Conversión, Epley, repeticiones, semanas neutras y cambio de año.
 - Límites: los indicados arriba.
+
+### T2. Base de datos
+- Commit: Read progress and paginated history with account isolation
+- Hecho y decisiones: Cinco funciones, bests y nueve semanas ficticias. Actualizadas las listas exactas de claves y permisos.
+- Tipos correctos y 1174 pruebas superadas. PGlite sobre 0003 con comparación de filas y respuesta previa, otra cuenta, permisos y 64 entrenos con empates.
+- Límites: los indicados arriba.

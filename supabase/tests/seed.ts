@@ -57,7 +57,12 @@ export async function seedDemo(db: PGlite, userId: string): Promise<void> {
     }));
     await call('ent_save_session', id, 0, name, false, JSON.stringify(items));
     for (const day of days) await call('ent_set_day', day, id);
-    if (name === 'Empuje') await call('ent_save_workout', randomUUID(), randomUUID(), [], JSON.stringify(done(id, name, items)));
+    if (name === 'Empuje') {
+      for (let week = 8; week >= 0; week--) {
+        const workout = done(id, name, items, week);
+        await call('ent_save_workout', randomUUID(), randomUUID(), [], JSON.stringify(workout));
+      }
+    }
   }
 
   const walk = { id: randomUUID(), activity: 'walk', ...yesterday(), seconds: 1500, manual: true, deleted: false };
@@ -74,14 +79,15 @@ function yesterday(): { date: string; started_at: string } {
 type Planned = { exercise_id: string; sets: number; reps_min: number; reps_max: number };
 
 /** A finished workout of the session, with every set at the bottom of its range. */
-function done(sessionId: string, name: string, items: Planned[]) {
-  const when = yesterday();
+function done(sessionId: string, name: string, items: Planned[], week: number) {
+  const start = new Date(Date.now() - (7 * week + 1) * 86400000);
+  const when = { date: start.toISOString().slice(0, 10), started_at: start.toISOString() };
   return {
     id: randomUUID(),
     session_id: sessionId,
     session_name: name,
     ...when,
-    finished_at: when.started_at,
+    finished_at: new Date(start.getTime() + 1800000).toISOString(),
     discarded: false,
     week_plan: [sessionId],
     feeling: 'good',
@@ -100,7 +106,7 @@ function done(sessionId: string, name: string, items: Planned[]) {
       note: '',
       done: Array.from({ length: sets }, () => ({
         id: randomUUID(),
-        weight: 50,
+        weight: 50 - week * 2.5,
         unit: 'lb',
         reps: reps_min,
         rir: null,

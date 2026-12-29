@@ -20,6 +20,10 @@ const TABLES = [
 const CALLABLE = [
   'ent_archive_exercise',
   'ent_archive_session',
+  'ent_cardio_history',
+  'ent_consistency',
+  'ent_exercise_history',
+  'ent_history',
   'ent_load',
   'ent_save_cardio',
   'ent_save_exercise',
@@ -30,6 +34,7 @@ const CALLABLE = [
   'ent_save_workout',
   'ent_set_day',
   'ent_start',
+  'ent_steps_history',
 ];
 
 interface Owned {
@@ -134,6 +139,14 @@ const b = { user: USER_B };
 
 type Call = (owned: Owned) => [sql: string, params: unknown[]];
 
+const READS: Record<string, () => [string, unknown[]]> = {
+  ent_load: () => [LOAD, []],
+  ent_history: () => ['select ent_history(null,null,20)', []],
+  ent_cardio_history: () => ['select ent_cardio_history(null,null,20)', []],
+  ent_steps_history: () => ['select ent_steps_history(null,20)', []],
+  ent_exercise_history: () => ['select ent_exercise_history(null)', []],
+  ent_consistency: () => ['select ent_consistency()', []],
+};
 const LOAD = 'select public.ent_load()::text as data';
 
 /** One call of each function that writes, over rows of one account. */
@@ -249,7 +262,7 @@ describe('what the migrations add', () => {
     expect(await publicTables(db)).toEqual(TABLES);
     expect(await functionNames(db, 'prosecdef')).toEqual(CALLABLE);
     expect(await functionNames(db, "has_function_privilege('authenticated', oid, 'execute')")).toEqual(CALLABLE);
-    expect([...Object.keys(WRITES), 'ent_load'].sort()).toEqual(CALLABLE);
+    expect([...Object.keys(WRITES), ...Object.keys(READS)].sort()).toEqual(CALLABLE);
     expect(
       await functionNames(
         db,
@@ -391,7 +404,7 @@ describe('every function', () => {
   it('refuses every function without a session', async () => {
     const { db, data } = context();
     const before = await snapshot(db, USER_A);
-    for (const [name, call] of [...Object.entries(WRITES), ['ent_load', (): [string, unknown[]] => [LOAD, []]] as const]) {
+    for (const [name, call] of [...Object.entries(WRITES), ...Object.entries(READS)]) {
       const [sql, params] = call(data.a);
       await fails(db, 'anon', sql, params, '42501', `permission denied for function ${name}`);
       await fails(db, 'no_session', sql, params, 'P0001', 'not_found');

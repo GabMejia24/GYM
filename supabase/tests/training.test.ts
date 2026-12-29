@@ -827,7 +827,7 @@ describe('the published app', () => {
     const { data } = context();
     const loaded = await load();
     expect(Object.keys(loaded).sort()).toEqual(
-      ['cardio', 'exercises', 'last_times', 'open_workouts', 'recent_workouts', 'sessions', 'settings', 'steps', 'week'].sort(),
+      ['bests', 'cardio', 'exercises', 'last_times', 'open_workouts', 'recent_workouts', 'sessions', 'settings', 'steps', 'week'].sort(),
     );
     expect(loaded.settings).toMatchObject({ unit: 'lb', rest_seconds: 90 });
     expect(loaded.exercises).toHaveLength(4);

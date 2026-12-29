@@ -560,6 +560,7 @@ const NOT_STARTED = {
   week: [],
   open_workouts: [],
   last_times: [],
+  bests: [],
   recent_workouts: [],
   cardio: [],
   steps: [],
