@@ -255,7 +255,9 @@ describe('useReorder', () => {
 
   it('keeps the phone from opening its menu over a row', () => {
     setup();
-    expect(fireEvent.contextMenu(screen.getByRole('button', { name: 'a' }))).toBe(false);
+    const button=screen.getByRole('button', { name: 'a' });
+    expect(fireEvent.contextMenu(button)).toBe(false);
+    expect(fireEvent.contextMenu(button,{button:2})).toBe(true);
   });
 
   it('scrolls the page near the edges while the list goes on, and follows with the row', async () => {

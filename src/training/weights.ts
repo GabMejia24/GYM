@@ -40,7 +40,7 @@ export function targets(
     // either: then the reps stay.
     if (!reachedTop || weight === null || (weight === 0 && !needsWeight(exercise)) || more > MAX_WEIGHT) {
       // A set with none like it last time takes its weight, but reps that never pass for the top.
-      return { weight, reps: done[i]?.reps ?? plan.repsMin };
+      return { weight, reps: Math.min(plan.repsMax, Math.max(plan.repsMin, done[i]?.reps ?? plan.repsMin)) };
     }
     raised = true;
     return { weight: more, reps: plan.repsMin };

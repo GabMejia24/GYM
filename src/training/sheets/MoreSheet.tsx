@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Options } from '@/gym/fields';
 import { useGym } from '@/gym/GymProvider';
 import type { Exercise } from '@/gym/types';
@@ -16,6 +16,7 @@ const FULL = `Un entreno admite hasta ${MAX_EXERCISES} ejercicios.`;
 const RIR = ['0', '1', '2', '3', '4'].map((value) => ({ value, label: value === '4' ? '4+' : value }));
 
 type Props = {
+  draft:RefObject<string|null>;
   workout: Workout;
   current: WorkoutExercise;
   exercise: Exercise;
@@ -36,7 +37,7 @@ type Props = {
 };
 
 /** What is kept out of the way of noting sets. Everything here holds for this workout only. */
-export function MoreSheet({ workout, current, exercise, weight, change, onNew, onSkip, onClose }: Props) {
+export function MoreSheet({ draft, workout, current, exercise, weight, change, onNew, onSkip, onClose }: Props) {
   const { settings } = useGym();
   const [view, setView] = useState<'more' | 'swap' | 'add'>('more');
   // How many times the limit was run into, so that each one is announced.
@@ -109,7 +110,7 @@ export function MoreSheet({ workout, current, exercise, weight, change, onNew, o
                 <p className="name">{exercise.note}</p>
               </div>
             )}
-            <TodayNote key={current.id} current={current} change={change} />
+            <TodayNote draft={draft} key={current.id} current={current} change={change} />
             <Options
               label="RIR: cuántas más podías hacer (opcional)"
               options={RIR}
@@ -156,7 +157,7 @@ export function MoreSheet({ workout, current, exercise, weight, change, onNew, o
 /** Whether it leaves one more exercise: a swap keeps the old one when it has something of today. */
 const grows = (how: 'swap' | 'add', e: WorkoutExercise) => how === 'add' || e.done.length > 0 || !!e.note;
 
-function TodayNote({ current, change }: Pick<Props, 'current' | 'change'>) {
+function TodayNote({ current, change, draft }: Pick<Props, 'current' | 'change' | 'draft'>) {
   const note = useNote(current.note, (text) => {
     let found = false;
     const kept = change((w) => {
@@ -168,7 +169,8 @@ function TodayNote({ current, change }: Pick<Props, 'current' | 'change'>) {
       return exercises.some((e, i) => e !== w.exercises[i]) ? { ...w, exercises } : w;
     });
     // Unchanged counts as saved; gone with its exercise does not.
+    if (kept || found) draft.current=null;
     return kept || found;
   });
-  return <NoteField label="Nota de hoy" note={note} />;
+  return <NoteField label="Nota de hoy" note={{...note,type(text){draft.current=text;note.type(text);}}} />;
 }

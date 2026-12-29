@@ -74,7 +74,8 @@ function followPress(
   let carry = 0;
 
   const intact = () =>
-    list.isConnected && list.children.length === rows.length && rows.every((r, i) => list.children[i] === r);
+    list.isConnected && list.children.length === rows.length && rows.every((r, i) => list.children[i] === r &&
+      (!boxes || r.getBoundingClientRect().height === boxes[i]?.height));
 
   function follow() {
     const box = boxes![from]!;
@@ -148,7 +149,7 @@ function followPress(
     on.end();
     if (!boxes) return;
     on.drag(null);
-    if (drop && to !== from) on.drop(from, to);
+    if (drop && intact() && to !== from) on.drop(from, to);
   }
 
   window.addEventListener(
@@ -253,7 +254,7 @@ export function useReorder({ count, onMove }: { count: number; onMove(from: numb
       style: shift(index) ? { transform: `translateY(${shift(index)}px)` } : undefined,
       onPointerDown,
       // The phone's menu for a long press.
-      onContextMenu: (event) => event.preventDefault(),
+      onContextMenu: (event) => { if (event.button !== 2 || gesture.current) event.preventDefault(); },
       onClickCapture: (event) => {
         // A click from the keyboard has no detail, and is never the end of a drag.
         if (!lifted.current || event.detail === 0) return;

@@ -792,3 +792,15 @@ describe('a workout of an earlier day', () => {
     expect(sheet().getByRole('listitem')).toHaveTextContent('Tocaba ese día · Ya anotada ese día');
   });
 });
+
+it('ignores a tap on a check immediately after Listo',async()=>{
+  window.history.replaceState({usr:{fromFinish:true},key:'done',idx:0},'','/');
+  const rest=createFakeRest(data());
+  render(<App config={config} client={{...createFakeAuth(session).client,...rest.client}}/>);
+  await screen.findByRole('navigation');
+  await userEvent.setup().click(check('Press de banca'));
+  expect(check('Press de banca')).not.toBeChecked();
+  later();
+  await userEvent.setup().click(check('Press de banca'));
+  expect(check('Press de banca')).toBeChecked();
+});

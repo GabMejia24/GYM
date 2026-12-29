@@ -66,3 +66,9 @@ Punto de partida bfeb757 comprobado frente a db18a47. Tipos y 1162 pruebas corre
 - Hecho y decisiones: Comparación previa con bests y entrenos locales. Se omite en días anteriores o con correcciones en espera.
 - Tipos correctos y 1189 pruebas superadas. Tres récords antes de guardar, series saltadas y primera vez.
 - Límites: los indicados arriba.
+
+### T9. Detalles aplazados
+- Commit: Guard rapid taps, note recovery and suggested repetitions
+- Hecho y decisiones: P4 limita al rango actual, P5 protege los checks, P6 muestra la nota para copiar, P7 descarte y aviso, P10 cancela al cambiar alturas y permite clic derecho.
+- Tipos correctos y 1193 pruebas superadas. Casos de doble toque, cierre externo, repeticiones fuera de rango, descarte y menú contextual.
+- Límites: si no cabe la pausa sigue solo en memoria y se avisa.

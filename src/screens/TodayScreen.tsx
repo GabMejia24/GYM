@@ -50,8 +50,11 @@ export function TodayScreen() {
   // On the clock of the events, to compare with the time stamp of a tap.
   const [shownAt] = useState(() => new Event('shown').timeStamp);
   const shown = sessions.find((s) => chosen?.date === todayDate && s.id === chosen.id) ?? sessionOf(weekday);
-  const toggle = useCheck(shown);
-  const { closed, saved } = useArrival();
+  const check = useCheck(shown);
+  const { closed, saved, fromFinish } = useArrival();
+  const toggle = (place:number,at:number)=>{
+    if(!fromFinish || !isRepeatTap(at,shownAt)) check(place,at);
+  };
   const [past, setPast] = useState(false);
 
   const forgotten = open && isForgotten(open, now);
@@ -171,9 +174,9 @@ export function TodayScreen() {
 function useArrival() {
   const location = useLocation();
   const navigate = useNavigate();
-  const state = location.state as { closed?: boolean; saved?: string } | null;
-  const sent = !!(state?.closed || state?.saved);
-  const [arrival] = useState({ closed: !!state?.closed, saved: state?.saved });
+  const state = location.state as { closed?: boolean; saved?: string; fromFinish?:boolean } | null;
+  const sent = !!(state?.fromFinish || state?.closed || state?.saved);
+  const [arrival] = useState({ fromFinish:!!state?.fromFinish, closed: !!state?.closed, saved: state?.saved });
 
   useEffect(() => {
     if (sent) void navigate('.', { replace: true, state: null });

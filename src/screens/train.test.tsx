@@ -1423,3 +1423,12 @@ describe('a note being typed when the workout closes elsewhere', () => {
     expect(await screen.findByText('El entreno se terminó o siguió en otro dispositivo.')).toBeInTheDocument();
   });
 });
+
+it('leaves the unsent note available to copy after a remote finish',async()=>{
+  const {user}=await setup();
+  await openMore(user);
+  await user.type(noteField(),'Anotación pendiente');
+  finishElsewhere(true);
+  expect(await screen.findByText('Anotación pendiente')).toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent('No se guardó');
+});

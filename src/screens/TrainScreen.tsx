@@ -39,6 +39,7 @@ export function TrainScreen() {
   const { open } = useTraining();
   // Whether there was one here: if it goes, Hoy says why this screen was left.
   const had = useRef(false);
+  const draft = useRef<string | null>(null);
   if (open) had.current = true;
   // A change was refused because the workout is no longer open here: it has to be said before leaving.
   const [lost, setLost] = useState(false);
@@ -50,7 +51,8 @@ export function TrainScreen() {
     setLost(!saved);
   }
 
-  if (open) return <Training key={open.id} workout={open} lost={lost} onKept={kept} />;
+  if (open) return <Training key={open.id} workout={open} draft={draft} lost={lost} onKept={kept} />;
+  if (draft.current!==null) return <Lost note={draft.current}/>;
   if (!lost) return <Leave unsaved={unsaved} closed={had.current} />;
   return <Lost />;
 }
@@ -68,6 +70,7 @@ function Leave({ unsaved, closed }: { unsaved: RefObject<boolean>; closed: boole
 }
 
 type TrainingProps = {
+  draft: RefObject<string|null>;
   workout: Workout;
   /** Whether the last change could not be saved. */
   lost: boolean;
@@ -75,7 +78,7 @@ type TrainingProps = {
 };
 
 /** One exercise at a time, where noting a set is one tap. */
-function Training({ workout, lost, onKept }: TrainingProps) {
+function Training({ workout, draft:pendingNote, lost, onKept }: TrainingProps) {
   const { exercises: library, settings } = useGym();
   const { userId } = useAccount();
   const { update, lastTime, persisted, conflict } = useTraining();
@@ -523,6 +526,7 @@ function Training({ workout, lost, onKept }: TrainingProps) {
 
       {more && (
         <MoreSheet
+          draft={pendingNote}
           workout={workout}
           current={current}
           exercise={exercise}

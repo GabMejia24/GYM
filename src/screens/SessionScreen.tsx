@@ -76,7 +76,7 @@ function Editor({ session }: { session: Session }) {
     count: items.length,
     onMove: (from, to) => {
       setItems(reordered(items, from, to));
-      const name = exerciseOf(items[from]!)?.name;
+      const name = exerciseOf(items[from]!)?.name ?? 'Ejercicio';
       setMoved(`${name}, posición ${to + 1} de ${items.length}`);
     },
   });

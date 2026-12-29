@@ -250,3 +250,8 @@ describe('a written weight', () => {
     expect(parseWeight(text)).toBe(expected);
   });
 });
+
+it('limits suggested reps to the current range without raising an incomplete workout',()=>{
+  const previous={...last(100,[12,6]),repsMax:12};
+  expect(targets(plan,exercise(),previous,'lb').sets.map(s=>s.reps)).toEqual([10,8,8]);
+});

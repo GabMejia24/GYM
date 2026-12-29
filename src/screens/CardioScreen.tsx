@@ -26,7 +26,7 @@ const LONG_S = 4 * 60 * 60;
 /** The most an entry can be. */
 const MAX_S = 24 * 60 * 60;
 
-type Asking = { kind: 'short' | 'long' | 'right'; entry: Cardio };
+type Asking = { kind: 'discard' | 'short' | 'long' | 'right'; entry: Cardio };
 
 export function CardioScreen() {
   const { cardio, saveCardio, persisted } = useTraining();
@@ -134,6 +134,12 @@ export function CardioScreen() {
             {going ? 'Terminar' : 'Anotar minutos a mano'}
           </button>
         </div>
+        {going && !stopwatch.running && <button className="link" onClick={()=>{
+          const entry=stopwatch.peek();
+          if(entry) setAsking({kind:'discard',entry});
+        }}>Descartar cronómetro</button>}
+        {going && !stopwatch.running && !stopwatch.persisted &&
+          <p role="alert">La pausa solo está en memoria. Si cierras la app, el tiempo puede seguir corriendo.</p>}
         <p className="muted said" role="status">
           {said}
         </p>
@@ -175,6 +181,9 @@ export function CardioScreen() {
       {edited && (
         <MinutesSheet key={edited.id} entry={edited} onDone={setSaid} onClose={() => setEditing(undefined)} />
       )}
+      {asking?.kind==='discard' && <ConfirmSheet title="¿Descartar cronómetro?"
+        text="Se perderá el tiempo de esta actividad." action="Descartar"
+        onConfirm={()=>drop(asking.entry.id)} onClose={()=>setAsking(undefined)}/>}
       {asking?.kind === 'short' && (
         <ConfirmSheet
           title="Muy corto"

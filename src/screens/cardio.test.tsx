@@ -999,3 +999,13 @@ it('corrects an old step count above the version read, without deleting it',asyn
   fireEvent.click(sheet().getByText('Guardar pasos'));
   await vi.waitFor(()=>expect(rest.tables.ent_steps).toMatchObject([{steps:9000,version:version+1}]));
 });
+
+it('discards a paused short stopwatch only after confirmation',async()=>{
+  await setup();
+  tap(button('Empezar'));
+  tap(button('Pausar'));
+  tap(button('Descartar cronómetro'));
+  expect(localStorage.getItem(STOPWATCH)).not.toBeNull();
+  tap(sheet().getByText('Descartar'));
+  expect(localStorage.getItem(STOPWATCH)).toBeNull();
+});

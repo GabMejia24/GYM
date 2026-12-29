@@ -94,7 +94,7 @@ function Finish({ workout, typing, onLost, onEnd }: FinishProps) {
     // Whichever of the two gets there last, this or the way out above, says the same.
     onEnd(told);
     dropTraining(userId);
-    void navigate('/', { replace: true, state: told });
+    void navigate('/', { replace: true, state: { ...told, fromFinish:true } });
   }
 
   function end() {
