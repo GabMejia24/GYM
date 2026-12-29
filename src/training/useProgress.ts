@@ -14,6 +14,7 @@ export function useProgress(id:string) {
   const [failed,setFailed] = useState(false);
   useEffect(()=>{
     let active = true;
+    setCache(loadProgress(userId));
     async function refresh() {
       if (!await ready()) throw Error();
       const [visits,rows] = await Promise.all([api.consistency(),id ? api.exerciseHistory(id) : []]);

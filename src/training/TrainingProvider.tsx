@@ -8,6 +8,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { OpenWorkout } from '@/gym/types';
+import { rememberWorkout } from './corrections';
+import { loadProgress } from '@/offline/dataCache';
 import { useAccount, useGym } from '@/gym/GymProvider';
 import { deviceId } from '@/offline/deviceStore';
 import { createOutbox, type Doc, isUnsent, type Kept } from '@/offline/outbox';
@@ -34,6 +37,8 @@ export type Conflict = { doc: Kept; ways: WayOut[] };
 
 type Training = {
   local: Kept[];
+  correct: (id:string, read:OpenWorkout, change:(w:Workout)=>Workout)=>boolean;
+  resolve: (doc:Kept, remote:OpenWorkout|undefined, keep:boolean)=>void;
   /** Started on this phone, or taken over, and not finished. */
   open: Workout | null;
   /** Open on another phone, as the server has it. */
@@ -132,11 +137,19 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   /** Readings started when the last document was confirmed; null when none is waiting to be read back. */
   const confirmedAt = useRef<number | null>(null);
+  const refreshFinished = useRef(false);
   const send = useCallback(async () => {
     await outbox.drain({
       ready,
       async send(doc) {
         const answer = await api.send(doc);
+        if (isWorkout(doc) && doc.body.finishedAt && await ready()) {
+          rememberWorkout(userId,{workout:doc.body,device,op:doc.op});
+          if (doc.correction) {
+            seen.set(markOf(doc),readsStarted());
+            refreshFinished.current=true;
+          }
+        }
         confirmedAt.current = readsStarted();
         return answer;
       },
@@ -146,8 +159,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     // The connection is back, and what is shown may be from before it was. One reading does for all that
     // was sent, and one begun since is enough.
     const behind = latest.current.stale || latest.current.readAt === 0;
-    if (at !== null && behind && readsStarted() === at) void reload();
-  }, [outbox, api, ready, readsStarted, reload]);
+    if (refreshFinished.current || (at !== null && behind && readsStarted() === at)) {
+      refreshFinished.current=false;
+      void reload();
+    }
+  }, [outbox, api, ready, readsStarted, reload, userId, device, seen]);
 
   const put = useCallback(
     (doc: Doc) => {
@@ -176,6 +192,31 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     },
     [current, put],
   );
+
+  const correct = useCallback<Training['correct']>((id,read,change)=>{
+    const kept=outbox.get('workout',id);
+    if (read.workout.id!==id || !read.workout.finishedAt || kept?.refused!==undefined) return false;
+    const w=kept?.kind==='workout' ? kept.body : read.workout;
+    if (!w.finishedAt || w.discarded) return false;
+    const next=change(w);
+    if(next===w) return false;
+    const body={...w,exercises:next.exercises,note:next.note,feeling:next.feeling,discarded:next.discarded};
+    put({kind:'workout',id,body,correction:true,base:kept ? undefined : read.op});
+    return true;
+  },[outbox,put]);
+
+  const resolve = useCallback<Training['resolve']>((doc,remote,keep)=>{
+    const kept=outbox.get('workout',doc.id);
+    if (doc.kind!=='workout' || kept?.kind!=='workout' || !kept.correction ||
+        !isOutdated(kept) || kept.op!==doc.op || (remote && remote.workout.id!==doc.id)) return;
+    if (keep) {
+      if(remote) put({kind:'workout',id:doc.id,body:kept.body,base:remote.op,correction:true});
+    } else {
+      rememberWorkout(userId,remote ?? {op:doc.op,device,workout:{...doc.body,discarded:true}});
+      outbox.forget('workout',doc.id);
+      void reload();
+    }
+  },[userId,device,outbox,put,reload]);
 
   const start = useCallback(
     (sessionId: string, past?: string) => {
@@ -274,6 +315,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
             void reload();
           }
         } else if (isWorkout(doc)) {
+          if (doc.correction) continue;
           // Another phone's copy waits for the user, in `elsewhere`.
           const server = data.open.find((o) => o.workout.id === doc.id && o.device === device);
           if (server) put({ kind: 'workout', id: doc.id, body: mergeWorkout(server.workout, doc.body), base: server.op });
@@ -329,6 +371,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     const other = openElsewhere(docs, data, device, readSince);
     const refused = docs.filter((doc) => doc.refused !== undefined);
     return {
+      correct,resolve,
       local: docs.filter(doc=>!isSettled(doc,readSince)),
       open: openWorkout(docs, data, device, readSince)?.workout ?? null,
       elsewhere: other?.workout ?? null,
@@ -350,7 +393,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       },
       cardio: cardioList(docs, data, readSince),
       stepsOf: (date) => stepsOn(docs, data, date, readSince),
-      lastTime: (exerciseId) => lastTimeOf(docs, data, exerciseId),
+      lastTime: (exerciseId) => lastTimeOf(docs, data, exerciseId, docs.some(d=>isWorkout(d) && d.correction) ? loadProgress(userId).history : undefined),
       start,
       update,
       finish,
@@ -371,7 +414,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       persisted,
     };
   }, [
-    docs, serverOpen, lastTimes, serverCardio, serverSteps, readAt, device, readSince, outbox, put, current, start,
+    userId,correct,resolve,docs, serverOpen, lastTimes, serverCardio, serverSteps, readAt, device, readSince, outbox, put, current, start,
     update, finish, discard, cardioNow, saveCardio, saveSteps, pending, pendingSince, retry, keepApart, discardRefused,
     persisted,
   ]);

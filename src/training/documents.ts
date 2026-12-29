@@ -71,7 +71,7 @@ export function openElsewhere(docs: Kept[], data: Reading, device: string, readS
 }
 
 /** What the user can do about a refused document. */
-export type WayOut = 'retry' | 'takeOver' | 'keepApart' | 'discard';
+export type WayOut = 'useLocal' | 'useRemote' | 'retry' | 'takeOver' | 'keepApart' | 'discard';
 
 /**
  * The ways out of a refused document that is left for the user; null when it is not refused, or what is
@@ -89,6 +89,7 @@ export function waysOut(
   if (!readSince(doc)) return null;
   if (doc.kind === 'workout') {
     const server = data.open.find((o) => o.workout.id === doc.id);
+    if (doc.correction) return ['useLocal','useRemote'];
     // Closed there: what is here can only go as another workout.
     if (!server) return doc.body.discarded ? ['discard'] : ['keepApart', 'discard'];
     if (server.device === device) return null;
@@ -109,6 +110,7 @@ export function finishedWorkouts(docs: Kept[], recent: FinishedWorkout[]): Finis
   const found = new Map(recent.map((workout) => [workout.id, workout]));
   for (const { body } of docs.filter(isWorkout)) {
     const { id, sessionId, date, finishedAt, discarded } = body;
+    if (discarded) found.delete(id);
     if (finishedAt && !discarded) found.set(id, { id, sessionId, date });
   }
   return [...found.values()];
@@ -132,11 +134,11 @@ export function stepsOn(docs: Kept[], data: Reading, date: string, readSince: Re
  * The last finished workout with sets of the exercise, on the phone or on the server. Within a workout
  * the choice is the server's: the occurrence with most sets done, then the first.
  */
-export function lastTimeOf(docs: Kept[], data: Reading, exerciseId: string): LastTime | undefined {
+export function lastTimeOf(docs: Kept[], data: Reading, exerciseId: string, history?: GymData['open']): LastTime | undefined {
   let here: LastTime | undefined;
-  const finished = docs
-    .filter(isWorkout)
-    .map((doc) => doc.body)
+  const merged = new Map(history?.map(r=>[r.workout.id,r.workout]));
+  for (const doc of docs.filter(isWorkout)) merged.set(doc.id,doc.body);
+  const finished = [...merged.values()]
     .filter((w) => w.finishedAt && !w.discarded)
     .sort(newestFirst);
   for (const workout of finished) {
@@ -150,5 +152,8 @@ export function lastTimeOf(docs: Kept[], data: Reading, exerciseId: string): Las
     break;
   }
   const there = data.lastTimes.find((last) => last.exerciseId === exerciseId);
+  // A removed last performance must not come back from the old summary.
+  if (there && history?.some(({workout:w})=>w.date===there.date &&
+      w.exercises.some(e=>e.exerciseId===exerciseId && e.done.length))) return here;
   return here && (!there || here.date >= there.date) ? here : there;
 }

@@ -1,3 +1,6 @@
+import { useAccount } from '@/gym/GymProvider';
+import type { OpenWorkout } from '@/gym/types';
+import { readFinished } from './corrections';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useGym } from '@/gym/GymProvider';
@@ -21,6 +24,8 @@ function useLate(since: number | null) {
 }
 
 const LABEL: Record<WayOut, string> = {
+  useLocal:'Usar lo de este teléfono',
+  useRemote:'Dejar lo del otro',
   retry: 'Reintentar',
   takeOver: 'Continuar aquí',
   keepApart: 'Guardar como otro entreno',
@@ -105,7 +110,8 @@ export function SyncNotices() {
   return (
     <>
       {!training.persisted && <SavingWarning />}
-      {training.conflict.map((conflict) => (
+      {training.conflict.map((conflict) => conflict.ways.includes('useLocal') ?
+        <CorrectionNotice key={stateOf(conflict.doc)} conflict={conflict} /> : (
         <div key={`${conflict.doc.kind}:${conflict.doc.id}`} className="card notice">
           <p className="name" role="alert">
             {describe(conflict, training.persisted)}
@@ -146,4 +152,35 @@ export function SyncNotices() {
       )}
     </>
   );
+}
+
+function CorrectionNotice({conflict}:{conflict:Conflict}) {
+  const {api,ready}=useAccount();
+  const {resolve}=useTraining();
+  const {doc}=conflict;
+  const [attempt,retry]=useState(0);
+  const [copy,setCopy]=useState<OpenWorkout|'loading'|'failed'|'deleted'>('loading');
+  useEffect(()=>{
+    let active=true;
+    async function read(){
+      if(!await ready()) throw Error();
+      const row=await readFinished(api,doc.id);
+      if(active) setCopy(row ?? 'deleted');
+    }
+    void read().catch(()=>{if(active)setCopy('failed');});
+    const online=()=>retry(n=>n+1);
+    window.addEventListener('online',online);
+    return ()=>{active=false;window.removeEventListener('online',online);};
+  },[api,ready,doc.id,attempt]);
+  if(doc.kind!=='workout') return null;
+  return <div className="card notice">
+    <p role="alert">{doc.body.sessionName} · {dayOf(doc.body.date)}. {copy==='deleted'
+      ? 'El otro teléfono borró el entreno. Tu corrección sigue aquí.'
+      : 'Otro teléfono cambió el entreno. Elige qué versión conservar.'}</p>
+    {copy==='loading' ? <p role="status">Leyendo la otra versión…</p> :
+      copy==='failed' ? <button className="link" onClick={()=>retry(attempt+1)}>Reintentar</button> : <>
+        {copy!=='deleted' && <button className="link" onClick={()=>resolve(doc,copy,true)}>{LABEL.useLocal}</button>}
+        <button className="link" onClick={()=>resolve(doc,copy==='deleted'?undefined:copy,false)}>{LABEL.useRemote}</button>
+      </>}
+  </div>;
 }

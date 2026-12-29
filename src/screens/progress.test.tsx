@@ -45,3 +45,17 @@ it('pages through ties and opens a historical name with skipped sets',async()=>{
   expect(screen.getByText('Saltado')).toBeVisible();
   expect(screen.getByText(/30:00/)).toBeVisible();
 });
+it('edits a set and confirms soft deletion',async()=>{
+  const rest=setup(1,'/progreso/entrenos/0');
+  fireEvent.click(await screen.findByText('Corregir'));
+  fireEvent.click(screen.getByText(/Serie 1 ·/));
+  fireEvent.change(screen.getByLabelText('Peso'),{target:{value:'44'}});
+  fireEvent.change(screen.getByLabelText('RIR'),{target:{value:'3'}});
+  fireEvent.click(screen.getByText('Guardar serie'));
+  expect(await screen.findByText(/44 lb.*RIR 3/)).toBeVisible();
+  fireEvent.click(screen.getByText('Borrar entreno'));
+  expect(rest.tables.ent_workouts[0]?.discarded).toBe(false);
+  fireEvent.click(screen.getByText('Borrar'));
+  await screen.findByText('Aún no hay entrenos terminados.');
+  expect(rest.tables.ent_workouts).toMatchObject([{discarded:true,finished_at:date+'T09:30:00.000Z'}]);
+});

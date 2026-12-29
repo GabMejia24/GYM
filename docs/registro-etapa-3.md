@@ -48,3 +48,9 @@ Punto de partida bfeb757 comprobado frente a db18a47. Tipos y 1162 pruebas corre
 - Hecho y decisiones: Últimos cinco, páginas de 20, detalle y unión local por id.
 - Tipos correctos y 1181 pruebas superadas. 53 sesiones con empates, nombre guardado, duración y series de ejercicio saltado.
 - Límites: los indicados arriba.
+
+### T6. Corregir y borrar
+- Commit: Resolve offline corrections without duplicating finished workouts
+- Hecho y decisiones: correct independiente de update, marca persistente, elección entre versiones, copia al confirmar y descarte lógico. Si el otro ya borró, el historial no da su op y se conserva la corrección hasta decidir descartarla.
+- Tipos correctos y 1185 pruebas superadas. Reinicio sin señal, reenvío único, dos versiones, corrección de peso y RIR, borrado confirmado. Corregida carrera de lectura tras confirmar.
+- Límites: dos dispositivos simulados. Sin historial completo puede faltar la sugerencia anterior hasta recargar al quitar la última serie.

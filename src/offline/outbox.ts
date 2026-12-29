@@ -1,7 +1,7 @@
 import { deviceStore } from '@/offline/deviceStore';
 import type { Cardio, Workout } from '@/training/types';
 
-type WorkoutDoc = { kind: 'workout'; id: string; body: Workout };
+type WorkoutDoc = { correction?: boolean; kind: 'workout'; id: string; body: Workout };
 type CardioDoc = { kind: 'cardio'; id: string; body: Cardio };
 type StepsDoc = { kind: 'steps'; id: string; body: { date: string; steps: number } }; // id = date
 
@@ -251,7 +251,8 @@ export function createOutbox(userId: string, onChange: () => void) {
     const { kind, id, body, base } = doc;
     const before = kept && kept.kind !== 'steps' ? kept.known : [];
     const known = base === undefined || before.includes(base) ? before : [...before, base];
-    const next = { kind, id, body, version: count + 1, sent, op: crypto.randomUUID(), known } as Kept;
+    const correction = doc.kind==='workout' && doc.correction ? {correction:true} : {};
+    const next = { ...correction, kind, id, body, version: count + 1, sent, op: crypto.randomUUID(), known } as Kept;
     return { persisted: write(next) };
   }
 

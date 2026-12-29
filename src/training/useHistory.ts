@@ -19,6 +19,7 @@ export function useHistory(target?:string) {
   useEffect(()=>{
     let active=true;
     async function read(){
+      setHistory(loadProgress(userId).history);
       setState('loading');
       if (!await ready()) throw Error();
       const rows:OpenWorkout[]=[];

@@ -1,3 +1,5 @@
+import { createGymApi } from '@/gym/api';
+import { loadProgress } from '@/offline/dataCache';
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deviceId } from '@/offline/deviceStore';
@@ -850,5 +852,49 @@ describe('sending', () => {
     await app.do((t) => void t.start('push'));
     expect(rest.names()).not.toContain('ent_save_workout');
     expect(app.training.pending).toBe(1);
+  });
+});
+
+describe('correcting a finished workout',()=>{
+  const finishedAt='2027-01-11T09:10:00Z';
+  async function setup(){
+    const {rest,app}=await start(account({ent_workouts:[serverWorkout('w',{finished_at:finishedAt})]}));
+    const api=createGymApi(rest.client);
+    const read=(await api.history())[0]!;
+    return {rest,app,api,read};
+  }
+  it('keeps corrections across an offline restart, retaining the original finish and identity',async()=>{
+    const {rest,app,read}=await setup();
+    await setOnline(rest,false);
+    await app.do(t=>{
+      expect(t.correct('w',{...read,workout:{...read.workout,finishedAt:null}},note('x'))).toBe(false);
+      expect(t.update('w',note('x'))).toBe(false);
+      expect(t.correct('w',read,note('a'))).toBe(true);
+      expect(t.correct('w',read,w=>({...w,finishedAt:null,note:'local'}))).toBe(true);
+    });
+    app.close();
+    const second=openApp(rest);
+    await second.ready();
+    expect(second.training.local[0]).toMatchObject({correction:true,known:[read.op]});
+    await setOnline(rest,true);
+    await vi.waitFor(()=>expect(kept()).toHaveLength(0));
+    expect(stored(rest)).toMatchObject([{id:'w',note:'local',finished_at:finishedAt}]);
+    expect(setsOf(stored(rest)[0])).toEqual(['w-s','a']);
+    expect(loadProgress('user-a').history?.[0]?.workout.note).toBe('local');
+    expect(rest.names().filter(n=>n==='ent_save_workout')).toHaveLength(1);
+  });
+  it.each([true,false])('resolves a changed op on the same id, keep local = %s',async keep=>{
+    const {rest,app,api,read}=await setup();
+    otherPhone(rest,row=>({...row,note:'remote'}));
+    await app.do(t=>t.correct('w',read,w=>({...w,note:'local'})));
+    await vi.waitFor(()=>expect(app.training.conflict[0]?.ways).toEqual(['useLocal','useRemote']));
+    const doc=app.training.conflict[0]!.doc;
+    const remote=(await api.history())[0]!;
+    await app.do(t=>{
+      expect(t.keepApart(doc)).toBe(false);
+      t.resolve(doc,remote,keep);
+    });
+    await vi.waitFor(()=>expect(kept()).toHaveLength(0));
+    expect(stored(rest)).toMatchObject([{id:'w',note:keep?'local':'remote'}]);
   });
 });

@@ -1,3 +1,4 @@
+import { Correction } from '@/training/Correction';
 import { Fragment } from 'react';
 import { Link, useParams } from 'react-router';
 import { useGym } from '@/gym/GymProvider';
@@ -64,6 +65,7 @@ export function WorkoutScreen(){
         {w.feeling && <p>Sensación · {({low:'Flojo',good:'Bien',strong:'Fuerte'})[w.feeling]}</p>}
         {w.note && <p>{w.note}</p>}
       </div>
+      <Correction key={w.id} read={read!}/>
       {w.exercises.map(e=>{
         const exercise=exercises.find(x=>x.id===e.exerciseId);
         return <section className="card stack" key={e.id}>
