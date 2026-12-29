@@ -17,6 +17,7 @@ const MAX_MINUTES = 1440;
 type Props = {
   /** The entry to correct; without one a new one is noted. */
   entry?: Cardio;
+  historyOp?:string;
   /** What a new one starts with. `id` is given when it takes the place of the stopwatch's. */
   start?: { activity: Activity; date?: string; id?: string };
   /** For one that takes the place of the stopwatch's: whether that stopwatch is still there. */
@@ -28,7 +29,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function MinutesSheet({ entry, start, stillThere, onSaved, onDone, onClose }: Props) {
+export function MinutesSheet({ entry, historyOp, start, stillThere, onSaved, onDone, onClose }: Props) {
   const { saveCardio, cardioNow } = useTraining();
   const today = useToday();
   // One for as long as the sheet is open, so that saving twice notes one.
@@ -65,7 +66,7 @@ export function MinutesSheet({ entry, start, stillThere, onSaved, onDone, onClos
       return;
     }
     // It may have been deleted, or the stopwatch ended, since the sheet was opened.
-    const now = entry && cardioNow(id);
+    const now = entry && (cardioNow(id) ?? (historyOp ? entry : undefined));
     const gone = entry ? !now && GONE : stillThere && !stillThere() && ENDED;
     if (gone) {
       onDone(gone);
@@ -83,7 +84,7 @@ export function MinutesSheet({ entry, start, stillThere, onSaved, onDone, onClos
       next = { id, activity, date, startedAt: startOf(date), seconds: count * 60, manual: true, deleted: false };
     }
     // Kept open, to try again.
-    if (!saveCardio(next)) return setUnsaved(true);
+    if (!saveCardio(next,historyOp)) return setUnsaved(true);
     onSaved?.();
     onDone(`${entry ? 'Cambios guardados' : 'Cardio guardado'}: ${describe(next)}.`);
     onClose();
@@ -134,7 +135,7 @@ export function MinutesSheet({ entry, start, stillThere, onSaved, onDone, onClos
           text={`Se borra ${activityName(entry.activity)}, ${lengthText(entry)}, ${dayPhrase(entry.date, today)}.`}
           action="Borrar"
           onConfirm={() => {
-            onDone(saveCardio({ ...entry, deleted: true }) ? `Cardio borrado: ${describe(entry)}.` : NOT_DELETED);
+            onDone(saveCardio({ ...entry, deleted: true },historyOp) ? `Cardio borrado: ${describe(entry)}.` : NOT_DELETED);
             onClose();
           }}
           onClose={() => setDeleting(false)}

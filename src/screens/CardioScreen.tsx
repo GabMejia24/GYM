@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useRef, useState } from 'react';
 import { Options } from '@/gym/fields';
 import { formatNumber } from '@/gym/labels';
@@ -140,6 +141,7 @@ export function CardioScreen() {
       <StepsCard />
       <section className="card recent">
         <h2 id="recent">Últimos</h2>
+        <Link className="history-link" to="/cardio/historial">Ver todo</Link>
         {cardio.length ? (
           <>
             <ul className="rows" aria-labelledby="recent">

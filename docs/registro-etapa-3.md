@@ -54,3 +54,9 @@ Punto de partida bfeb757 comprobado frente a db18a47. Tipos y 1162 pruebas corre
 - Hecho y decisiones: correct independiente de update, marca persistente, elección entre versiones, copia al confirmar y descarte lógico. Si el otro ya borró, el historial no da su op y se conserva la corrección hasta decidir descartarla.
 - Tipos correctos y 1185 pruebas superadas. Reinicio sin señal, reenvío único, dos versiones, corrección de peso y RIR, borrado confirmado. Corregida carrera de lectura tras confirmar.
 - Límites: dos dispositivos simulados. Sin historial completo puede faltar la sugerencia anterior hasta recargar al quitar la última serie.
+
+### T7. Cardio y pasos
+- Commit: Page through activity and reconcile older cardio deletions
+- Hecho y decisiones: Historial por meses, correcciones con op y versión, borrado solo de cardio. P1 busca hasta la última página.
+- Tipos correctos y 1187 pruebas superadas. Borrado rechazado fuera de los primeros 50 y pasos antiguos con versión superior.
+- Límites: los indicados arriba.

@@ -989,3 +989,13 @@ describe('a correction goes over the entry as it is by then', () => {
     expect(said()).toHaveTextContent('Ese cronómetro ya se había terminado, así que no se anotó nada.');
   });
 });
+
+it('corrects an old step count above the version read, without deleting it',async()=>{
+  const version=3000000000000;
+  const rest=createFakeRest({...data(),ent_steps:[{date:'2020-01-01',steps:8000,version}]});
+  await setup('/cardio/historial',rest);
+  fireEvent.click(await screen.findByText('8,000 pasos'));
+  type('Pasos','9000');
+  fireEvent.click(sheet().getByText('Guardar pasos'));
+  await vi.waitFor(()=>expect(rest.tables.ent_steps).toMatchObject([{steps:9000,version:version+1}]));
+});

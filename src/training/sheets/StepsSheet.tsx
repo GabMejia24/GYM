@@ -8,20 +8,21 @@ import { useTraining } from '@/training/TrainingProvider';
 import { localDate } from '@/training/workout';
 import { Sheet } from '@/ui/Sheet';
 
-export function StepsSheet({ onClose }: { onClose: () => void }) {
+export function StepsSheet({ onClose, day }: { onClose: () => void; day?:{date:string;version:number;steps:number} }) {
   const { stepsOf, saveSteps } = useTraining();
   const today = useToday();
-  const [date, setDate] = useState(() => localDate(new Date()));
+  const [date, setDate] = useState(() => day?.date ?? localDate(new Date()));
   /** Null until something is typed: what that day already has is shown. */
   const [typed, setTyped] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ field: 'steps' | 'date'; text: string }>();
   const stepsField = useRef<HTMLInputElement>(null);
   const dateField = useRef<HTMLInputElement>(null);
-  const value = typed ?? String(stepsOf(date) ?? '');
+  const existing=stepsOf(date) ?? day?.steps ?? null;
+  const value = typed ?? String(existing ?? '');
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const wrong = dateProblem(date, new Date());
+    const wrong = day ? "" : dateProblem(date, new Date());
     if (wrong) {
       setProblem({ field: 'date', text: wrong });
       dateField.current!.focus();
@@ -33,7 +34,7 @@ export function StepsSheet({ onClose }: { onClose: () => void }) {
       stepsField.current!.focus();
       return;
     }
-    if (read.steps !== stepsOf(date)) saveSteps(date, read.steps);
+    if (read.steps !== existing) saveSteps(date, read.steps,day?.version);
     onClose();
   }
 
@@ -41,14 +42,14 @@ export function StepsSheet({ onClose }: { onClose: () => void }) {
     <Sheet title="Anotar pasos" onClose={onClose} keep={typed !== null} first={stepsField}>
       <form className="stack" onSubmit={submit} noValidate>
         {/* The day first: it is what the number is noted for. */}
-        <DateField
+        {day ? <p>{date}</p> : <DateField
           value={date}
           min={earliestDay(today)}
           max={localDate(today)}
           onChange={setDate}
           problem={problem?.field === 'date' ? problem.text : ''}
           ref={dateField}
-        />
+        />}
         <NumberField
           label="Pasos"
           value={value}
@@ -60,9 +61,9 @@ export function StepsSheet({ onClose }: { onClose: () => void }) {
           Guardar pasos
         </button>
         <p className="muted">
-          {stepsOf(date) === null
+          {existing === null
             ? 'Míralos en tu reloj y anótalos aquí.'
-            : `Ese día tiene ${formatSteps(stepsOf(date)!)}. El número nuevo lo reemplaza.`}
+            : `Ese día tiene ${formatSteps(existing)}. El número nuevo lo reemplaza.`}
         </p>
       </form>
     </Sheet>

@@ -1,3 +1,4 @@
+import { ActivityScreen } from '@/screens/ActivityScreen';
 import { HistoryScreen, WorkoutScreen } from '@/screens/HistoryScreen';
 import { ProgressScreen } from '@/screens/ProgressScreen';
 import { useCallback, useState } from 'react';
@@ -83,6 +84,7 @@ function Screens({ client, allowSignup }: { client: Client & DataClient; allowSi
           <Route path="/entrenar/terminar" element={<FinishScreen />} />
           <Route element={<Shell />}>
             <Route path="/" element={<TodayScreen />} />
+            <Route path="/cardio/historial" element={<ActivityScreen />} />
             <Route path="/cardio" element={<CardioScreen />} />
             <Route path="/progreso" element={<ProgressScreen />} />
             <Route path="/progreso/entrenos" element={<HistoryScreen />} />

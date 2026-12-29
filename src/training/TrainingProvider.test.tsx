@@ -898,3 +898,13 @@ describe('correcting a finished workout',()=>{
     expect(stored(rest)).toMatchObject([{id:'w',note:keep?'local':'remote'}]);
   });
 });
+
+it('rechecks an outdated deletion beyond the latest twenty before forgetting it',async()=>{
+  const rows=Array.from({length:55},(_,i)=>({id:String(i),activity:'walk',date:'2027-01-11',
+    started_at:new Date(1800000000000+i*1000).toISOString(),seconds:80,manual:true,deleted:false,op:'new'}));
+  const {rest,app}=await start(account({ent_cardio:rows}));
+  await app.do(t=>t.saveCardio({id:'0',activity:'walk',date:'2027-01-11',startedAt:rows[0]!.started_at,
+    seconds:80,manual:true,deleted:true},'old'));
+  await vi.waitFor(()=>expect(rest.tables.ent_cardio.find(r=>r.id==='0')?.deleted).toBe(true));
+  expect(rest.names().filter(n=>n==='ent_cardio_history').length).toBeGreaterThanOrEqual(2);
+});

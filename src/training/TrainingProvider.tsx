@@ -68,9 +68,9 @@ type Training = {
   /** The entry as it is stored now, which may be more than what is on screen; undefined once deleted. */
   cardioNow: (id: string) => Cardio | undefined;
   /** False when the phone would not store it: then nothing changes and nothing is sent. */
-  saveCardio: (entry: Cardio) => boolean;
+  saveCardio: (entry: Cardio, op?:string) => boolean;
   stepsOf: (date: string) => number | null;
-  saveSteps: (date: string, steps: number) => void;
+  saveSteps: (date: string, steps: number, version?:number) => void;
   /** How many documents are waiting to be sent, and since when there has been any (ms); null when none. */
   pending: number;
   pendingSince: number | null;
@@ -241,11 +241,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const saveCardio = useCallback(
-    (entry: Cardio) => {
+    (entry: Cardio, op?:string) => {
       // A kept entry knows what it follows from; one only read is changed over the copy read.
       const base = outbox.get('cardio', entry.id)
         ? undefined
-        : latest.current.cardio.find((c) => c.entry.id === entry.id)?.op;
+        : op ?? latest.current.cardio.find((c) => c.entry.id === entry.id)?.op;
       // The stopwatch or the sheet stays for another try, which must be the only copy there is.
       if (!outbox.putIfStored({ kind: 'cardio', id: entry.id, body: entry, base })) return false;
       void send();
@@ -255,8 +255,8 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   );
 
   const saveSteps = useCallback(
-    (date: string, steps: number) => {
-      const base = latest.current.steps.find((day) => day.date === date)?.version;
+    (date: string, steps: number, version=0) => {
+      const base = Math.max(version,latest.current.steps.find((day) => day.date === date)?.version ?? 0);
       put({ kind: 'steps', id: date, body: { date, steps }, base });
     },
     [put],
@@ -300,6 +300,40 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     [outbox],
   );
 
+  const [missing,setMissing] = useState<Set<string>>(()=>new Set());
+  // A missing entry among the latest twenty may still be present on an older page.
+  useEffect(()=>{
+    let active=true;
+    const check=async ()=>{
+      for (const doc of docs) {
+        if (doc.kind!=='cardio' || !isOutdated(doc) || !readSince(doc) ||
+            serverCardio.some(c=>c.entry.id===doc.id) || missing.has(doc.op)) continue;
+        let cursor:Cardio|undefined;
+        while(active && await ready()){
+          const page=await api.cardioHistory(cursor,50);
+          const now=outbox.get('cardio',doc.id);
+          if(!active || now?.kind!=='cardio' || now.op!==doc.op || !isOutdated(now)) break;
+          const match=page.find(r=>r.entry.id===doc.id);
+          if(match){
+            put({kind:'cardio',id:doc.id,body:doc.body,base:match.op});
+            break;
+          }
+          if(page.length<50){
+            if(doc.body.deleted) outbox.forget('cardio',doc.id);
+            else setMissing(old=>new Set(old).add(doc.op));
+            break;
+          }
+          cursor=page.at(-1)!.entry;
+        }
+      }
+    };
+    const run=()=>void check().catch(()=>{ /* Keep it for the next reading. */ });
+    run();
+    window.addEventListener('online',run);
+    const timer=docs.some(d=>d.kind==='cardio' && isOutdated(d)) ? window.setInterval(run,RETRY_MS) : undefined;
+    return ()=>{active=false;window.removeEventListener('online',run);window.clearInterval(timer);};
+  },[docs,serverCardio,readAt,ready,api,outbox,readSince,put,missing]);
+
   // After each change and reading: forget what the server now tells about, and put right what was refused
   // for being behind its copy.
   useEffect(() => {
@@ -323,8 +357,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
           // This phone's entry wins, unless it is no longer there to write over.
           const server = data.cardio.find((c) => c.entry.id === doc.id && !c.entry.deleted);
           if (server) put({ kind: 'cardio', id: doc.id, body: doc.body, base: server.op });
-          // Deleted on both.
-          else if (doc.body.deleted) outbox.forget(doc.kind, doc.id);
+
         }
       }
     }
@@ -405,6 +438,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       pendingSince,
       refused,
       conflict: refused.flatMap((doc) => {
+        if(doc.kind==='cardio' && isOutdated(doc) && !missing.has(doc.op)) return [];
         const ways = waysOut(doc, data, device, readSince, other?.workout.id);
         return ways ? [{ doc, ways }] : [];
       }),
@@ -414,7 +448,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       persisted,
     };
   }, [
-    userId,correct,resolve,docs, serverOpen, lastTimes, serverCardio, serverSteps, readAt, device, readSince, outbox, put, current, start,
+    missing,userId,correct,resolve,docs, serverOpen, lastTimes, serverCardio, serverSteps, readAt, device, readSince, outbox, put, current, start,
     update, finish, discard, cardioNow, saveCardio, saveSteps, pending, pendingSince, retry, keepApart, discardRefused,
     persisted,
   ]);
