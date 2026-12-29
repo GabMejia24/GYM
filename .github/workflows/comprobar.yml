@@ -1,9 +1,9 @@
 name: Comprobar cambios
 
-# The same checks as before publishing, on a pull request and before it reaches main.
+# The same checks as before publishing, on a pull request and before it reaches main or a stage in progress.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'etapa-*']
 
 permissions:
   contents: read
