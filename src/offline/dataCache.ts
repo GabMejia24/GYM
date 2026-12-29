@@ -52,6 +52,7 @@ const workout = shape({
 });
 
 const isGymData = shape({
+  bests: value=>value===undefined || listOf(shape({...set,exerciseId:text,measure:text}))(value),
   settings: shape({
     unit,
     restSeconds: number,
@@ -87,4 +88,33 @@ export function saveData(userId: string, data: GymData): void {
 /** Removes the copy of the account's data. What is not sent yet stays: only its account sends it. */
 export function clearAccount(userId: string): void {
   deviceStore.remove(keyOf(userId));
+  deviceStore.remove(progressKey(userId));
+}
+
+const progressKey = (user:string) => 'entreno:progress:'+user;
+export type ProgressCache = {
+  history?: GymData['open'];
+  visits?: import('@/training/progress').Visit[];
+  exercise?: { id:string; rows:import('@/gym/types').ExerciseVisit[] };
+  cardio?: GymData['cardio'];
+  steps?: GymData['steps'];
+};
+
+const optional = (check:Check):Check => v=>v===undefined || check(v);
+const visit = {id:text,date:text,startedAt:text};
+const validProgress = shape({
+  history: optional(listOf(shape({device:text,op:text,workout}))),
+  visits: optional(listOf(shape({...visit,sessionId:orNull(text),weekPlan:listOf(text)}))),
+  exercise: optional(shape({id:text,rows:listOf(shape({...visit,measure:text,done:listOf(shape(set))}))})),
+  cardio: optional(listOf(shape({op:text,entry:shape({...visit,activity:text,seconds:number,deleted:flag,manual:flag})}))),
+  steps: optional(listOf(shape({date:text,steps:number,version:number}))),
+});
+
+export function loadProgress(user:string):ProgressCache {
+  const data = deviceStore.read(progressKey(user));
+  return validProgress(data) ? data as ProgressCache : {};
+}
+
+export function saveProgress(user:string,patch:ProgressCache) {
+  deviceStore.set(progressKey(user),JSON.stringify({...loadProgress(user),...patch}));
 }

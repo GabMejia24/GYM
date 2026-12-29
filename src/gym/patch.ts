@@ -21,6 +21,7 @@ const putSession = (data: GymData, session: GymData['sessions'][number]): GymDat
 /** The same calls, noting in `done` the patch of each one that succeeded. */
 export function withPatches(api: GymApi, done: Patch[]): GymApi {
   return {
+    ...api,
     // A read made as part of a change, such as to learn whether an earlier one arrived.
     async load() {
       const read = await api.load();

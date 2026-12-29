@@ -54,7 +54,13 @@ export type OpenWorkout = { device: string; op: string; workout: Workout };
 /** A finished workout, as much of it as marking its day needs. */
 export type FinishedWorkout = { id: string; sessionId: string | null; date: string };
 
+export type ExerciseVisit = Pick<Workout,'id'|'date'|'startedAt'> & {
+  measure: Measure;
+  done: LastTime['done'];
+};
+
 export type GymData = {
+  bests?: import('@/training/progress').Best[];
   settings: {
     unit: Unit;
     restSeconds: number;

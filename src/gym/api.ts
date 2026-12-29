@@ -1,3 +1,5 @@
+import type { Visit, Best } from '@/training/progress';
+import type { OpenWorkout, ExerciseVisit } from '@/gym/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Equipment, Exercise, GymData, Measure, Muscle, Session, Unit, Week } from '@/gym/types';
 import { deviceId } from '@/offline/deviceStore';
@@ -8,7 +10,17 @@ export type DataClient = Pick<SupabaseClient, 'rpc'>;
 
 export type ApiError = { code: string; message: string };
 
+type Cursor = Pick<Workout,'startedAt'|'id'>;
+const page = (before?:Cursor, limit=20) => ({
+  p_before:before?.startedAt ?? null, p_before_id:before?.id ?? null, p_limit:limit
+});
+
 export interface GymApi {
+  history(before?:Cursor, limit?:number):Promise<OpenWorkout[]>;
+  consistency():Promise<Visit[]>;
+  exerciseHistory(id:string):Promise<ExerciseVisit[]>;
+  cardioHistory(before?:Cursor, limit?:number):Promise<GymData['cardio']>;
+  stepsHistory(before?:string, limit?:number):Promise<GymData['steps']>;
   /** Everything of the account. A new one is started first, so it always has settings. */
   load(): Promise<GymData>;
   /** The unit and the usual rest; the bar and discs have their own. */
@@ -64,6 +76,7 @@ type CardioRow = {
 
 /** What ent_load answers. */
 type Snapshot = {
+  bests?: (Omit<Best,'exerciseId'> & {exercise_id:string})[];
   settings: {
     unit: Unit;
     rest_seconds: number;
@@ -201,6 +214,28 @@ export function createGymApi(client: DataClient, alive: () => boolean = () => tr
   const read = async () => (await call('ent_load')) as Snapshot;
 
   return {
+    async history(before, limit) {
+      const rows = await call('ent_history', page(before,limit)) as Snapshot['open_workouts'];
+      return rows.map(({device,op,...row})=>({device,op,workout:workoutFrom(row)}));
+    },
+    async consistency() {
+      const rows = await call('ent_consistency') as Pick<WorkoutRow,'id'|'date'|'started_at'|'session_id'|'week_plan'>[];
+      return rows.map(({id,date,started_at,session_id,week_plan})=>({
+        id,date,startedAt:started_at,sessionId:session_id,weekPlan:week_plan
+      }));
+    },
+    async exerciseHistory(id) {
+      const rows = await call('ent_exercise_history',{p_exercise_id:id}) as
+        (Omit<ExerciseVisit,'startedAt'> & {started_at:string})[];
+      return rows.map(({started_at,...row})=>({...row,startedAt:started_at}));
+    },
+    async cardioHistory(before, limit) {
+      const rows = await call('ent_cardio_history',page(before,limit)) as Snapshot['cardio'];
+      return rows.map(({op,...row})=>({op,entry:cardioFrom(row)}));
+    },
+    async stepsHistory(before,limit=20) {
+      return await call('ent_steps_history',{p_before:before ?? null,p_limit:limit}) as GymData['steps'];
+    },
     async load() {
       let found = await read();
       // No settings: the account never started, so it has no list either.
@@ -216,6 +251,7 @@ export function createGymApi(client: DataClient, alive: () => boolean = () => tr
         throw { code: '', message: 'incomplete data' } satisfies ApiError;
       }
       return {
+        bests:found.bests?.map(({exercise_id,...row})=>({...row,exerciseId:exercise_id})),
         settings: {
           unit: settings.unit,
           restSeconds: settings.rest_seconds,

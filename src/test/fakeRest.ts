@@ -114,8 +114,26 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
       (s) => s.archived_at === null && itemsOf(s.id).some((item) => item.exercise_id === exercise),
     );
 
+  const finished = () => tables.ent_workouts.filter(w=>w.finished_at && !w.discarded);
+  function page(rows:Row[], args:Row) {
+    const sorted = rows.sort((a,b)=>latestFirst(a,b) || String(b.id).localeCompare(String(a.id)));
+    return sorted.filter(r=>!args.p_before || String(r.started_at)<String(args.p_before) ||
+      (r.started_at===args.p_before && String(r.id)<String(args.p_before_id))).slice(0,Number(args.p_limit));
+  }
   /** What a function returns; nothing for those that return void. */
   const functions: Record<string, (args: Row) => unknown> = {
+    ent_history: args=>page(finished(),args),
+    ent_consistency: ()=>finished(),
+    ent_cardio_history: args=>page(tables.ent_cardio.filter(c=>!c.deleted),args),
+    ent_steps_history: args=>tables.ent_steps.filter(s=>!args.p_before || String(s.date)<String(args.p_before))
+      .sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,Number(args.p_limit)),
+    ent_exercise_history: args=>finished().sort(latestFirst).reverse().flatMap(w=>{
+      const exercises = exercisesOf(w).filter(e=>e.exercise_id===args.p_exercise_id && e.done.length);
+      return [...new Set(exercises.map(e=>e.measure))].map(measure=>({
+        id:w.id,date:w.date,started_at:w.started_at,measure,
+        done:exercises.filter(e=>e.measure===measure).flatMap(e=>e.done)
+      }));
+    }),
     ent_load() {
       const [settings] = tables.ent_settings;
       return structuredClone({
@@ -135,6 +153,9 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
           .sort(byName)
           .map((s) => ({ id: s.id, name: s.name, optional: s.optional, revision: revisionOf(s), items: itemsOf(s.id) })),
         week: tables.ent_week.map(({ weekday, session_id }) => ({ weekday, session_id })),
+        bests:finished().flatMap(w=>exercisesOf(w).flatMap(e=>e.done.map(({weight,unit,reps})=>({
+          exercise_id:e.exercise_id,measure:e.measure,weight,unit,reps
+        })))),
         open_workouts: tables.ent_workouts.filter((w) => !w.finished_at && !w.discarded).sort(latestFirst),
         last_times: lastTimes(tables.ent_workouts),
         recent_workouts: recentWorkouts(tables.ent_workouts),
