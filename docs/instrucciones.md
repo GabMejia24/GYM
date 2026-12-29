@@ -20,11 +20,14 @@ Escrito el 29 de diciembre de 2026 por Claude para Codex, que trabaja en la nube
 
 ## 0. Cómo empezar (para el usuario)
 
+La rama `etapa-3` ya está en GitHub, con todo el código y estas instrucciones: https://github.com/GabMejia24/GYM/tree/etapa-3
+
 1. En Codex, elige el repositorio `GabMejia24/GYM` y la **rama `etapa-3`**, no `main`.
 2. En la configuración del entorno: Node 24 y `npm ci` como instalación. No pongas claves de Supabase.
 3. Pega este mensaje:
 
 ```text
+Comprueba que estás en la rama etapa-3: debe existir docs/instrucciones.md. Si no existe, para y avísame.
 Lee completos AGENTS.md, docs/instrucciones.md y docs/diseno.md antes de programar.
 Haz solo la etapa 3, tarea por tarea y en orden, empezando por la sección 6.
 En las preguntas de la sección 7.1 usa las recomendaciones.
@@ -37,6 +40,15 @@ Fallos que vi en mi teléfono: ninguno por ahora.
 5. Si no termina en una tarea, abre otra desde la misma rama, con lo anterior ya fusionado en `etapa-3`, y escribe: *"Continúa la etapa 3 por la primera tarea sin terminar de `docs/registro-etapa-3.md`"*.
 6. Al terminar la etapa 3, vuelve a Claude con: *"Codex terminó la etapa 3 en la rama `etapa-3` de GYM; revísala según la sección 12"*.
 
+### Si te pierdes (para Codex)
+
+- **Falta `docs/instrucciones.md`:** estás en `main` o en una copia antigua. Cambia a `etapa-3` antes de tocar nada.
+- **No existe `docs/registro-etapa-3.md`:** nadie ha empezado. Haz la sección 6 y sigue por la primera tarea de la 7.6.
+- **Sí existe:** sigue por la primera tarea sin terminar. No rehagas las terminadas.
+- **Tu entorno crea su propia rama:** es normal. Que salga de `etapa-3` y que su pull request vuelva a `etapa-3`.
+- **No puedes subir cambios:** déjalos en un commit, dilo claramente y no busques otro camino.
+- **Algo de aquí no coincide con el código:** no lo adivines. Anótalo en el registro y pregunta si cambia lo que verá el usuario.
+
 ## 1. Estado en una mirada
 
 | Qué | Estado |
@@ -45,6 +57,7 @@ Fallos que vi en mi teléfono: ninguno por ahora.
 | Etapa 2: Hoy, entrenar, descanso, cardio, pasos, sin conexión | Publicada |
 | Anotar un día anterior | Publicado |
 | Prueba real del usuario en su teléfono | **Pendiente.** Lo que falle va antes que cualquier etapa nueva |
+| Rama `etapa-3` en GitHub, con estas instrucciones | Subida el 29 de diciembre. Aún no tiene código nuevo |
 | Etapa 3: progreso, récords, constancia, historial | Sin empezar. Sección 7 |
 | Etapa 4: descarga, músculos, peso corporal, copia, aviso | Sin empezar. Sección 8 |
 
