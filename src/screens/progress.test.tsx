@@ -35,3 +35,13 @@ it('starts with an explanation when there are no visits',async()=>{
   setup(0);
   expect(await screen.findByText(/Aquí verás tu progreso/)).toBeVisible();
 });
+it('pages through ties and opens a historical name with skipped sets',async()=>{
+  setup(53,'/progreso/entrenos');
+  fireEvent.click(await screen.findByText('Ver más'));
+  fireEvent.click(await screen.findByText('Ver más'));
+  fireEvent.click(await screen.findByText('Sesión 0'));
+  expect(await screen.findByText('Nota')).toBeVisible();
+  expect(screen.getByText(/RIR 1/)).toBeVisible();
+  expect(screen.getByText('Saltado')).toBeVisible();
+  expect(screen.getByText(/30:00/)).toBeVisible();
+});

@@ -42,3 +42,9 @@ Punto de partida bfeb757 comprobado frente a db18a47. Tipos y 1162 pruebas corre
 - Hecho y decisiones: Gráfica SVG, selector, constancia y máximos históricos. Repeticiones al peso máximo como en el boceto. Actualizadas las listas de pestañas e iconos.
 - Tipos correctos y 1180 pruebas superadas. Ruta, estados vacíos, un punto sin línea y plan guardado.
 - Límites: revisión visual en T10.
+
+### T5. Historial
+- Commit: Browse finished workouts by month and inspect saved sets
+- Hecho y decisiones: Últimos cinco, páginas de 20, detalle y unión local por id.
+- Tipos correctos y 1181 pruebas superadas. 53 sesiones con empates, nombre guardado, duración y series de ejercicio saltado.
+- Límites: los indicados arriba.

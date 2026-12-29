@@ -35,3 +35,20 @@
   min-width: 4em;
   text-align: right;
 }
+.history-link, .history-row {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--link);
+  text-decoration: none;
+  font-weight: 600;
+}
+.history-row {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 400;
+}

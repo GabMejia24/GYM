@@ -1,3 +1,4 @@
+import { WorkoutList } from './HistoryScreen';
 import { useState } from 'react';
 import { useGym } from '@/gym/GymProvider';
 import { formatNumber, formatWeight } from '@/gym/labels';
@@ -55,6 +56,7 @@ export function ProgressScreen() {
           <p role="status">{failed || copied ? 'Sin series disponibles.' : 'Cargando…'}</p>}
       </>}
     </section>
+    <WorkoutList recent/>
   </Screen>;
 }
 
