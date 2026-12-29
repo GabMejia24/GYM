@@ -1,3 +1,4 @@
+import { FinishRecords } from '@/training/FinishRecords';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { Options } from '@/gym/fields';
@@ -133,6 +134,7 @@ function Finish({ workout, typing, onLost, onEnd }: FinishProps) {
               <dd>{sets}</dd>
             </div>
           </dl>
+          <FinishRecords workout={workout}/>
           {empty ? (
             <p className="name">No tiene ninguna serie. Si lo descartas, no cuenta.</p>
           ) : (

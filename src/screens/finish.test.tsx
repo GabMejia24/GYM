@@ -46,6 +46,7 @@ async function setup(exercises = [planned('a', 2)], extra: Record<string, Record
     ent_sessions: [{ id: 'push', name: 'Empuje', optional: false, archived_at: null }],
     ent_week: [{ weekday: 1, session_id: 'push' }],
     ent_workouts: [
+      ...(extra.ent_workouts ?? []),
       {
         id: 'w1',
         device: deviceId(),
@@ -266,4 +267,20 @@ describe('a double tap on "Listo"', () => {
     // The finished one may be gone by now, once sent and read back; no other may be there.
     expect(createOutbox('user-a', () => {}).list().filter((doc) => doc.id !== 'w1')).toEqual([]);
   });
+});
+
+it('announces improvements before saving, including skipped sets only once',async()=>{
+  const prior={id:'prior',date:'2027-01-03',started_at:'2027-01-03T08:00Z',
+    finished_at:'2027-01-03T08:30Z',discarded:false,exercises:[planned('prior',1)]};
+  await setup([planned('a',0,{skipped:true,done:[{...set('a'),weight:120},{...set('b'),reps:12}]})],
+    {ent_workouts:[prior]});
+  expect(screen.getByText('Récords')).toBeVisible();
+  expect(screen.getByText('Peso máximo · 120 lb')).toBeVisible();
+  expect(screen.getByText('12 repeticiones con 100 lb')).toBeVisible();
+  expect(screen.getByText('Máximo estimado · 160 lb')).toBeVisible();
+  expect(stored()?.finishedAt ?? null).toBeNull();
+});
+it('does not turn a first visit into a record',async()=>{
+  await setup();
+  expect(screen.queryByText('Récords')).toBeNull();
 });

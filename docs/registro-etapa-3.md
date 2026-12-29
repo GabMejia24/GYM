@@ -60,3 +60,9 @@ Punto de partida bfeb757 comprobado frente a db18a47. Tipos y 1162 pruebas corre
 - Hecho y decisiones: Historial por meses, correcciones con op y versión, borrado solo de cardio. P1 busca hasta la última página.
 - Tipos correctos y 1187 pruebas superadas. Borrado rechazado fuera de los primeros 50 y pasos antiguos con versión superior.
 - Límites: los indicados arriba.
+
+### T8. Récords
+- Commit: Show new records before completing a workout
+- Hecho y decisiones: Comparación previa con bests y entrenos locales. Se omite en días anteriores o con correcciones en espera.
+- Tipos correctos y 1189 pruebas superadas. Tres récords antes de guardar, series saltadas y primera vez.
+- Límites: los indicados arriba.
