@@ -296,3 +296,59 @@ describe('what the server did not take', () => {
     await vi.waitFor(() => expect(rest.tables.ent_workouts[0]!.device).not.toBe('other-phone'));
   });
 });
+
+describe('a refused correction after finishing offline', () => {
+  function pendingCorrection() {
+    const body = local({ finishedAt: START, note: 'Corregido' });
+    createOutbox('user-a', () => {}).put({ kind: 'workout', id: body.id, body, correction: true, base: 'old' });
+  }
+
+  it('offers both sets when the other phone is still training', async () => {
+    const rest = account();
+    pendingCorrection();
+    there(rest, { exercises: [{
+      id: 'e', exercise_id: 'press', measure: 'reps', per_side: false, sets: 3,
+      reps_min: 8, reps_max: 12, rest_seconds: 90, skipped: false, checked_at: null, note: '',
+      done: [{ id: 's-there', weight: 90, unit: 'lb', reps: 8, rir: null, done_at: START }],
+    }] });
+    const { user } = await setup(rest);
+    const merge = await screen.findByRole('button', { name: 'Conservar las series de los dos' });
+    expect(screen.queryByText(/borró el entreno/)).toBeNull();
+    expect(rest.names()).not.toContain('ent_history');
+    await user.click(merge);
+    await vi.waitFor(() => expect(rest.tables.ent_workouts).toMatchObject([{
+      id: 'w1', finished_at: START, note: 'Corregido',
+      exercises: [{ done: [{ id: 's-there' }, { id: 's-here' }] }],
+    }]));
+  });
+
+  it('keeps the refused correction when the phone cannot store its replacement', async () => {
+    const rest = account();
+    pendingCorrection();
+    there(rest, { discarded: true });
+    const { user } = await setup(rest);
+    await screen.findByText(/borró el entreno/);
+    const full = refuseToSave();
+    await user.click(button('Usar lo de este teléfono'));
+    expect(await screen.findByText(/Revisa el espacio/)).toBeVisible();
+    full.mockRestore();
+    expect(createOutbox('user-a', () => {}).list()).toMatchObject([{
+      id: 'w1', correction: true, body: { note: 'Corregido' },
+    }]);
+    expect(ids(rest)).toEqual(['w1']);
+  });
+
+  it('can recover a deleted workout with only one visible copy', async () => {
+    const rest = account();
+    pendingCorrection();
+    there(rest, { discarded: true });
+    const { user } = await setup(rest);
+    await screen.findByText(/borró el entreno/);
+    await user.click(button('Usar lo de este teléfono'));
+    await vi.waitFor(() => expect(rest.tables.ent_workouts.filter(w => !w.discarded)).toMatchObject([{
+      finished_at: START, note: 'Corregido', exercises: [{ done: [{ reps: 10 }] }],
+    }]));
+    expect(ids(rest).filter(id => id === 'w1')).toHaveLength(1);
+    expect(rest.tables.ent_workouts.find(w => w.id === 'w1')?.discarded).toBe(true);
+  });
+});

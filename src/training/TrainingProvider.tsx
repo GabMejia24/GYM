@@ -1,6 +1,7 @@
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -10,6 +11,7 @@ import {
 } from 'react';
 import type { OpenWorkout } from '@/gym/types';
 import { rememberWorkout } from './corrections';
+import { completed } from './progress';
 import { loadProgress, saveProgress } from '@/offline/dataCache';
 import { useAccount, useGym } from '@/gym/GymProvider';
 import { deviceId } from '@/offline/deviceStore';
@@ -38,7 +40,13 @@ export type Conflict = { doc: Kept; ways: WayOut[] };
 type Training = {
   local: Kept[];
   correct: (id:string, read:OpenWorkout, change:(w:Workout)=>Workout)=>boolean;
-  resolve: (doc:Kept, remote:OpenWorkout|undefined, keep:boolean)=>void;
+  /**
+   * Settles a refused correction against `remote`, or against nothing when it was deleted there: then keeping
+   * it stores another workout. False, and nothing changes, when the phone has no room to store the result.
+   */
+  resolve: (doc:Kept, remote:OpenWorkout|undefined, keep:boolean|'merge')=>boolean;
+  /** Pages of the history beyond what the phone stores, for as long as the app is open. */
+  pages: RefObject<OpenWorkout[]>;
   /** Started on this phone, or taken over, and not finished. */
   open: Workout | null;
   /** Open on another phone, as the server has it. */
@@ -138,13 +146,21 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   /** Readings started when the last document was confirmed; null when none is waiting to be read back. */
   const confirmedAt = useRef<number | null>(null);
   const refreshFinished = useRef(false);
+  const pages = useRef<OpenWorkout[]>([]);
+  const remember = useCallback((row: OpenWorkout) => {
+    rememberWorkout(userId, row);
+    // A page read before must not bring back the copy, or the op, that this one follows.
+    pages.current = pages.current.flatMap((r) =>
+      r.workout.id !== row.workout.id ? [r] : completed(row.workout) ? [row] : [],
+    );
+  }, [userId]);
   const send = useCallback(async () => {
     await outbox.drain({
       ready,
       async send(doc) {
         const answer = await api.send(doc);
         if (isWorkout(doc) && doc.body.finishedAt && await ready()) {
-          rememberWorkout(userId,{workout:doc.body,device,op:doc.op});
+          remember({workout:doc.body,device,op:doc.op});
           if (doc.correction) {
             seen.set(markOf(doc),readsStarted());
             refreshFinished.current=true;
@@ -176,7 +192,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       refreshFinished.current=false;
       void reload();
     }
-  }, [outbox, api, ready, readsStarted, reload, userId, device, seen]);
+  }, [outbox, api, ready, readsStarted, reload, userId, device, seen, remember]);
 
   const put = useCallback(
     (doc: Doc) => {
@@ -221,15 +237,27 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const resolve = useCallback<Training['resolve']>((doc,remote,keep)=>{
     const kept=outbox.get('workout',doc.id);
     if (doc.kind!=='workout' || kept?.kind!=='workout' || !kept.correction ||
-        !isOutdated(kept) || kept.op!==doc.op || (remote && remote.workout.id!==doc.id)) return;
-    if (keep) {
-      if(remote) put({kind:'workout',id:doc.id,body:kept.body,base:remote.op,correction:true});
-    } else {
-      rememberWorkout(userId,remote ?? {op:doc.op,device,workout:{...doc.body,discarded:true}});
-      outbox.forget('workout',doc.id);
-      void reload();
+        !isOutdated(kept) || kept.op!==doc.op || (remote && remote.workout.id!==doc.id)) return false;
+    const deleted = {op:doc.op,device,workout:{...doc.body,discarded:true}};
+    if (keep && remote) {
+      const body = keep==='merge' ? mergeWorkout(remote.workout,kept.body) : kept.body;
+      if (!outbox.putIfStored({kind:'workout',id:doc.id,body,base:remote.op,correction:true})) return false;
+      void send();
+      return true;
     }
-  },[userId,device,outbox,put,reload]);
+    if (keep) {
+      // The server never tells the op of a deleted one, so nothing can be written over it.
+      const body=copyWorkout(kept.body);
+      if (!outbox.replace(kept,{kind:'workout',id:body.id,body})) return false;
+      remember(deleted);
+      void send();
+      return true;
+    }
+    remember(remote ?? deleted);
+    outbox.forget('workout',doc.id);
+    void reload();
+    return true;
+  },[device,outbox,send,reload,remember]);
 
   const start = useCallback(
     (sessionId: string, past?: string) => {
@@ -417,7 +445,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     const other = openElsewhere(docs, data, device, readSince);
     const refused = docs.filter((doc) => doc.refused !== undefined);
     return {
-      correct,resolve,
+      correct,resolve,pages,
       local: docs.filter(doc=>!isSettled(doc,readSince)),
       open: openWorkout(docs, data, device, readSince)?.workout ?? null,
       elsewhere: other?.workout ?? null,

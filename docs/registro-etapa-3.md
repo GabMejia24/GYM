@@ -1,6 +1,6 @@
 # Etapa 3: registro
 
-Rama: etapa-3 · Sale de: db18a47 · Último commit: T10 (git log -1)
+Rama: etapa-3 · Sale de: db18a47 · Último commit: correcciones de revisión (git log -1)
 
 ## Respuestas del usuario
 - T7. Corregir pasos y permitir borrar solo cardio.
@@ -83,3 +83,16 @@ Punto de partida bfeb757 comprobado frente a db18a47. Tipos y 1162 pruebas corre
 - Hecho y decisiones: Chrome con marcos de 320, 375 y 1280 px. Ajustes de altura de controles y cuadros. Desglose cronológico de récords y uso de páginas en caché si falta la gráfica. Arreglado un conflicto falso al borrar justo tras corregir, consultando la copia confirmada en el mismo render. El editor conserva la versión leída al abrirlo.
 - Tipos correctos y 1195 pruebas superadas. Alta sin conexión y sincronización sin duplicados, inserción de un día anterior, corrección seguida de borrado con verificación de serie, RIR y fecha. Compilación para /GYM/ correcta. Tres pruebas adicionales de servidor en una copia de db18a47, con ent_0004 y lectura del cliente anterior. ent_load idéntica salvo bests. Sin cambios en migraciones anteriores ni dependencias. Revisión del diff e historial sin datos reales detectados.
 - Límites: Vite avisa de un archivo JS minificado superior a 500 kB. Las últimas mejoras del desglose y de la caché se comprobaron con pruebas automáticas, sin otro recorrido visual. Pendiente revisión antes de publicar.
+
+### Revisión de T1 a T7 · Correcciones de T5 y T6
+- Commit: Preserve offline sets across correction conflicts and cap cached history
+- Se corrige la limitación descrita en T6. Si el entreno sigue abierto se consulta la versión de los abiertos antes de buscar en el historial. Se pueden unir las series o elegir una versión. La unión guarda un único entreno terminado con el mismo identificador y la operación leída del otro dispositivo.
+- Si el entreno se descartó en el otro teléfono, la base no expone su operación. Al elegir la versión local, la app conserva el original descartado y guarda un único entreno visible con identificadores nuevos. Si falta espacio, conserva el documento rechazado. Si falla la lectura, ofrece reintentar.
+- La copia detallada en localStorage se limita a los 40 entrenos más recientes, también al confirmar un cambio. Las páginas adicionales solo se mantienen en memoria. Las series pendientes siguen en la cola independiente.
+- Tipos correctos y 1200 pruebas superadas en 50 archivos. Se reprodujeron los dos fallos antes de corregirlos. Pruebas de cierre y corrección sin señal con otro teléfono aún entrenando, elección de unión, recuperación tras descarte, almacenamiento lleno, 53 entrenos en pantalla y confirmaciones fuera de orden.
+- Pruebas locales con teléfonos simulados. Sin prueba en dispositivos físicos ni cambios en la base real, las migraciones o main.
+
+### Revisión de Claude
+- El último commit llegó cortado: TrainingProvider.tsx, documents.ts, useHistory.ts y el final de una prueba se reescribieron aquí a partir de las pruebas y de este registro. Pueden diferir de los de Codex.
+- Guardar una serie sin cambios al corregir ya no muestra un aviso de error.
+- Tipos correctos y 1200 pruebas superadas. Compilación para /GYM/ correcta. Recorrido en Edge con la base local: progreso, historial, corregir, quitar una serie, borrar, actividad y terminar. La versión publicada (db18a47) guardó un entreno con ent_0004 aplicada.

@@ -8,7 +8,7 @@ import { emptyDevice, refuseToSave } from '@/offline/testData';
 import { createFakeRest, exerciseRow } from '@/test/fakeRest';
 import { comeBack, openApp, setOnline } from '@/test/phone';
 import type { DoneSet, Workout } from '@/training/types';
-import { addSet } from '@/training/workout';
+import { addSet, changeSet } from '@/training/workout';
 
 // The fake server applies the database's rule for what it takes, so every sequence is a real one.
 
@@ -907,4 +907,30 @@ it('rechecks an outdated deletion beyond the latest twenty before forgetting it'
     seconds:80,manual:true,deleted:true},'old'));
   await vi.waitFor(()=>expect(rest.tables.ent_cardio.find(r=>r.id==='0')?.deleted).toBe(true));
   expect(rest.names().filter(n=>n==='ent_cardio_history').length).toBeGreaterThanOrEqual(2);
+});
+
+it('merges a corrected offline finish with an open workout continued on another phone', async () => {
+  const { rest, app } = await training();
+  const id = app.training.open!.id;
+  await setOnline(rest, false);
+  await change(app, note('offline'));
+  await app.do(t => t.finish(id));
+  const pending = app.training.local.find(d => d.id === id);
+  if (pending?.kind !== 'workout') throw Error('missing local finish');
+  const read = { workout: pending.body, op: pending.op, device: deviceId() };
+  await app.do(t => {
+    expect(t.correct(id, read, w => changeSet(w, 'offline', { reps: 12 }))).toBe(true);
+  });
+  otherPhone(rest, withSet('other'));
+  await setOnline(rest, true);
+  await vi.waitFor(() => expect(app.training.conflict[0]?.ways).toContain('merge'));
+  const doc = app.training.conflict[0]!.doc;
+  const remote = app.gym.open.find(row => row.workout.id === id)!;
+  await app.do(t => { expect(t.resolve(doc, remote, 'merge')).toBe(true); });
+  await vi.waitFor(() => expect(stored(rest)[0]!.finished_at).not.toBeNull());
+  expect(stored(rest)).toHaveLength(1);
+  expect(setsOf(stored(rest)[0]).sort()).toEqual(['offline', 'other', 's1']);
+  const done = (stored(rest)[0]!.exercises as { done: { id: string; reps: number }[] }[]).flatMap(e => e.done);
+  expect(done.find(s => s.id === 'offline')?.reps).toBe(12);
+  await vi.waitFor(() => expect(app.training.conflict).toEqual([]));
 });

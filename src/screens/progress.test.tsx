@@ -1,3 +1,5 @@
+import { loadProgress } from '@/offline/dataCache';
+import { rememberWorkout } from '@/training/corrections';
 import { vi } from 'vitest';
 import { waitFor } from '@testing-library/react';
 import { createOutbox } from '@/offline/outbox';
@@ -44,6 +46,11 @@ it('pages through ties and opens a historical name with skipped sets',async()=>{
   setup(53,'/progreso/entrenos');
   fireEvent.click(await screen.findByText('Ver más'));
   fireEvent.click(await screen.findByText('Ver más'));
+  await screen.findByText('Sesión 0');
+  expect(screen.getAllByText(/^Sesión /)).toHaveLength(53);
+  const history = loadProgress('user-a').history!;
+  expect(history).toHaveLength(40);
+  expect(history.some(r=>r.workout.id==='0')).toBe(false);
   fireEvent.click(await screen.findByText('Sesión 0'));
   expect(await screen.findByText('Nota')).toBeVisible();
   expect(screen.getByText(/RIR 1/)).toBeVisible();
@@ -53,6 +60,11 @@ it('pages through ties and opens a historical name with skipped sets',async()=>{
 it('edits a set and confirms soft deletion',async()=>{
   const rest=setup(1,'/progreso/entrenos/0');
   fireEvent.click(await screen.findByText('Corregir'));
+  fireEvent.click(screen.getByText(/Serie 1 ·/));
+  // Saved untouched: it closes, without telling of a failure.
+  fireEvent.click(screen.getByText('Guardar serie'));
+  await waitFor(()=>expect(screen.queryByText('Guardar serie')).toBeNull());
+  expect(screen.queryByText(/No se guardó/)).toBeNull();
   fireEvent.click(screen.getByText(/Serie 1 ·/));
   fireEvent.change(screen.getByLabelText('Peso'),{target:{value:'44'}});
   fireEvent.change(screen.getByLabelText('RIR'),{target:{value:'3'}});
@@ -90,4 +102,19 @@ it('shows an offline completion exactly once before and after sync',async()=>{
   } finally {
     vi.restoreAllMocks();
   }
+});
+
+it('retains the newest forty when a confirmation arrives out of order', async () => {
+  setup(40,'/progreso/entrenos');
+  fireEvent.click(await screen.findByText('Ver más'));
+  await waitFor(()=>expect(loadProgress('user-a').history).toHaveLength(40));
+  const row=loadProgress('user-a').history![0]!;
+  for(const id of ['latest','earliest']) {
+    const startedAt=id==='latest'?'2035-01-01T12:00Z':'2000-01-01T12:00Z';
+    rememberWorkout('user-a',{...row,workout:{...row.workout,id,startedAt}});
+  }
+  const saved=JSON.parse(localStorage.getItem('entreno:progress:user-a')!).history;
+  expect(saved).toHaveLength(40);
+  expect(saved[0].workout.id).toBe('latest');
+  expect(saved.at(-1).workout.id).not.toBe('earliest');
 });

@@ -24,6 +24,7 @@ function useLate(since: number | null) {
 }
 
 const LABEL: Record<WayOut, string> = {
+  merge: 'Conservar las series de los dos',
   useLocal:'Usar lo de este teléfono',
   useRemote:'Dejar lo del otro',
   retry: 'Reintentar',
@@ -154,33 +155,59 @@ export function SyncNotices() {
   );
 }
 
-function CorrectionNotice({conflict}:{conflict:Conflict}) {
-  const {api,ready}=useAccount();
-  const {resolve}=useTraining();
-  const {doc}=conflict;
-  const [attempt,retry]=useState(0);
-  const [copy,setCopy]=useState<OpenWorkout|'loading'|'failed'|'deleted'>('loading');
-  useEffect(()=>{
-    let active=true;
-    async function read(){
-      if(!await ready()) throw Error();
-      const row=await readFinished(api,doc.id);
-      if(active) setCopy(row ?? 'deleted');
+function CorrectionNotice({ conflict }: { conflict: Conflict }) {
+  const { api, ready } = useAccount();
+  const { open, readAt } = useGym();
+  const { resolve } = useTraining();
+  const { doc, ways } = conflict;
+  const remote = open.find(row => row.workout.id === doc.id);
+  const [attempt, retry] = useState(0);
+  const [result, setResult] = useState<{ readAt: number; copy: OpenWorkout | 'failed' | 'deleted' }>();
+  const [error, setError] = useState(false);
+  const copy = remote ?? (result?.readAt === readAt ? result.copy : undefined);
+
+  useEffect(() => {
+    if (remote) return;
+    let active = true;
+    async function read() {
+      if (!(await ready())) throw Error();
+      const row = await readFinished(api, doc.id);
+      if (active) setResult({ readAt, copy: row ?? 'deleted' });
     }
-    void read().catch(()=>{if(active)setCopy('failed');});
-    const online=()=>retry(n=>n+1);
-    window.addEventListener('online',online);
-    return ()=>{active=false;window.removeEventListener('online',online);};
-  },[api,ready,doc.id,attempt]);
-  if(doc.kind!=='workout') return null;
-  return <div className="card notice">
-    <p role="alert">{doc.body.sessionName} · {dayOf(doc.body.date)}. {copy==='deleted'
-      ? 'El otro teléfono borró el entreno. Tu corrección sigue aquí.'
-      : 'Otro teléfono cambió el entreno. Elige qué versión conservar.'}</p>
-    {copy==='loading' ? <p role="status">Leyendo la otra versión…</p> :
-      copy==='failed' ? <button className="link" onClick={()=>retry(attempt+1)}>Reintentar</button> : <>
-        {copy!=='deleted' && <button className="link" onClick={()=>resolve(doc,copy,true)}>{LABEL.useLocal}</button>}
-        <button className="link" onClick={()=>resolve(doc,copy==='deleted'?undefined:copy,false)}>{LABEL.useRemote}</button>
-      </>}
-  </div>;
+    void read().catch(() => { if (active) setResult({ readAt, copy: 'failed' }); });
+    const online = () => retry(n => n + 1);
+    window.addEventListener('online', online);
+    return () => {
+      active = false;
+      window.removeEventListener('online', online);
+    };
+  }, [api, ready, doc.id, attempt, remote, readAt]);
+
+  if (doc.kind !== 'workout') return null;
+  const deleted = copy === 'deleted';
+  const message = remote
+    ? 'El entreno sigue abierto en el otro teléfono.' +
+      (ways.includes('merge') ? ' Si unes las series, se guardará como terminado.' : '')
+    : deleted ? 'El otro teléfono borró el entreno. Tu corrección sigue aquí.'
+    : 'Otro teléfono cambió el entreno. Elige qué versión conservar.';
+
+  function choose(keep: boolean | 'merge') {
+    if (!copy || copy === 'failed') return;
+    setError(!resolve(doc, copy === 'deleted' ? undefined : copy, keep));
+  }
+
+  return (
+    <div className="card notice">
+      <p role="alert">{doc.body.sessionName} · {dayOf(doc.body.date)}. {message}</p>
+      {error && <p role="alert">No se pudo guardar. Revisa el espacio del teléfono e inténtalo de nuevo.</p>}
+      {!copy ? <p role="status">Leyendo la otra versión…</p> :
+        copy === 'failed' ? <button className="link" onClick={() => retry(attempt + 1)}>Reintentar</button> : <>
+          {remote && ways.includes('merge') &&
+            <button className="link" onClick={() => choose('merge')}>{LABEL.merge}</button>}
+          {(!deleted || !doc.body.discarded) &&
+            <button className="link" onClick={() => choose(true)}>{LABEL.useLocal}</button>}
+          <button className="link" onClick={() => choose(false)}>{LABEL.useRemote}</button>
+        </>}
+    </div>
+  );
 }

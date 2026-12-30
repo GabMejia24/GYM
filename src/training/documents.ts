@@ -71,7 +71,7 @@ export function openElsewhere(docs: Kept[], data: Reading, device: string, readS
 }
 
 /** What the user can do about a refused document. */
-export type WayOut = 'useLocal' | 'useRemote' | 'retry' | 'takeOver' | 'keepApart' | 'discard';
+export type WayOut = 'merge' | 'useLocal' | 'useRemote' | 'retry' | 'takeOver' | 'keepApart' | 'discard';
 
 /**
  * The ways out of a refused document that is left for the user; null when it is not refused, or what is
@@ -89,7 +89,8 @@ export function waysOut(
   if (!readSince(doc)) return null;
   if (doc.kind === 'workout') {
     const server = data.open.find((o) => o.workout.id === doc.id);
-    if (doc.correction) return ['useLocal','useRemote'];
+    // Still open there: its sets and the ones corrected here can go together, unless it was deleted here.
+    if (doc.correction) return server && !doc.body.discarded ? ['merge', 'useLocal', 'useRemote'] : ['useLocal', 'useRemote'];
     // Closed there: what is here can only go as another workout.
     if (!server) return doc.body.discarded ? ['discard'] : ['keepApart', 'discard'];
     if (server.device === device) return null;

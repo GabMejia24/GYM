@@ -10,11 +10,11 @@ const size=20;
 export function useHistory(target?:string) {
   const {api,userId,ready}=useAccount();
   const {readAt}=useGym();
-  const {local}=useTraining();
+  const {local,pages}=useTraining();
   // Read through the cache on the same render that retires a confirmed document.
   // Waiting for an effect would expose the previous op to the next tap.
   const history=loadProgress(userId).history;
-  const [limit,setLimit]=useState(()=>Math.max(size,history?.length ?? 0));
+  const [limit,setLimit]=useState(()=>Math.max(size,history?.length ?? 0,pages.current.length));
   const [state,setState]=useState<'loading'|'failed'|'ready'>('loading');
   const [more,setMore]=useState(false);
   const [attempt,retry]=useState(0);
@@ -33,6 +33,8 @@ export function useHistory(target?:string) {
           seen.add(row.workout.id);
         }
         if(page.length<size || (rows.length>=limit && (!target || rows.some(r=>r.workout.id===target)))) {
+          // The phone stores only the latest; the rest stays in memory.
+          pages.current=rows;
           saveProgress(userId,{history:rows});
           setMore(page.length===size);
           setState('ready');
@@ -42,9 +44,9 @@ export function useHistory(target?:string) {
     }
     void read().catch(()=>{if(active) setState('failed');});
     return ()=>{active=false;};
-  },[readAt,api,userId,ready,limit,target,attempt]);
+  },[readAt,api,userId,ready,limit,target,attempt,pages]);
 
-  const merged=new Map(history?.map(r=>[r.workout.id,r]));
+  const merged=new Map([...pages.current,...history ?? []].map(r=>[r.workout.id,r]));
   for(const doc of local.filter(isWorkout)){
     if(completed(doc.body)) merged.set(doc.id,{workout:doc.body,op:doc.op,device:''});
     else merged.delete(doc.id);

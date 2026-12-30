@@ -88,6 +88,8 @@ function EditSet({e,exercise,set,save,close}:{
     const amount=readReps(reps,e.measure);
     if('field' in amount) return show(amount);
     const fields={...mass,...amount,rir:rir===''?null:Number(rir)};
+    // Saved as it was: there is nothing to send, and nothing went wrong.
+    if(set && set.weight===fields.weight && set.unit===fields.unit && set.reps===fields.reps && set.rir===fields.rir) return close();
     const ok=save(w=>set ? changeSet(w,set.id,fields) :
       addSet(w,e.id,{id,...fields,doneAt:w.finishedAt!}));
     if(ok) close();

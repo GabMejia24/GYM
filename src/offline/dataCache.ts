@@ -91,6 +91,9 @@ export function clearAccount(userId: string): void {
   deviceStore.remove(progressKey(userId));
 }
 
+// Detailed workouts are much larger than the per-week and per-exercise summaries.
+export const HISTORY_LIMIT = 40;
+
 const progressKey = (user:string) => 'entreno:progress:'+user;
 export type ProgressCache = {
   history?: GymData['open'];
@@ -116,5 +119,8 @@ export function loadProgress(user:string):ProgressCache {
 }
 
 export function saveProgress(user:string,patch:ProgressCache) {
-  deviceStore.set(progressKey(user),JSON.stringify({...loadProgress(user),...patch}));
+  const data = { ...loadProgress(user), ...patch };
+  // History pages and individual confirmations both arrive newest first.
+  if (data.history) data.history = data.history.slice(0, HISTORY_LIMIT);
+  deviceStore.set(progressKey(user), JSON.stringify(data));
 }
