@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LeaveButton } from '@/auth/LeaveButton';
+import { BackupCard } from '@/gym/BackupCard';
 import { ErrorText, Options, Stepper } from '@/gym/fields';
 import { useGym } from '@/gym/GymProvider';
 import { formatNumber, formatRest } from '@/gym/labels';
@@ -87,6 +88,7 @@ export function SettingsScreen() {
           <Discs key={unit} unit={unit} discs={discs} onChange={setDiscs} />
         </fieldset>
         <ErrorText>{settingsDraft.message()}</ErrorText>
+        <BackupCard />
         <LeaveButton className="button secondary large" lost={lost} />
       </div>
     </Screen>

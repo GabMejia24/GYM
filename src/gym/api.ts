@@ -1,7 +1,7 @@
 import type { Visit, Best } from '@/training/progress';
 import type { OpenWorkout, ExerciseVisit } from '@/gym/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Equipment, Exercise, GymData, Measure, Muscle, Session, Unit, Week } from '@/gym/types';
+import type { BodyWeight, Equipment, Exercise, ExerciseSets, GymData, Measure, Muscle, Session, TrainedWeek, Unit, Week } from '@/gym/types';
 import { deviceId } from '@/offline/deviceStore';
 import type { Kept } from '@/offline/outbox';
 import type { Activity, Cardio, Workout } from '@/training/types';
@@ -21,6 +21,12 @@ export interface GymApi {
   exerciseHistory(id:string):Promise<ExerciseVisit[]>;
   cardioHistory(before?:Cursor, limit?:number):Promise<GymData['cardio']>;
   stepsHistory(before?:string, limit?:number):Promise<GymData['steps']>;
+  /** Of each exercise in each finished workout since that day. */
+  setsSince(date: string): Promise<ExerciseSets[]>;
+  /** The whole account, for the backup. */
+  exportAll(): Promise<unknown>;
+  /** Notes that a backup was made now. */
+  noteExport(): Promise<void>;
   /** Everything of the account. A new one is started first, so it always has settings. */
   load(): Promise<GymData>;
   /** The unit and the usual rest; the bar and discs have their own. */
@@ -33,7 +39,7 @@ export interface GymApi {
   saveSession(session: Session): Promise<number>;
   archiveSession(id: string): Promise<void>;
   setDay(weekday: number, sessionId: string | null): Promise<void>;
-  /** Sends a document kept on this phone, whole. Only steps are ever answered 'older'. */
+  /** Sends a document kept on this phone, whole. Only a number of the day is ever answered 'older'. */
   send(doc: Kept): Promise<'saved' | 'older'>;
 }
 
@@ -48,6 +54,7 @@ type WorkoutRow = {
   week_plan: string[];
   feeling: Workout['feeling'];
   note: string;
+  deload?: boolean;
   exercises: {
     id: string;
     exercise_id: string;
@@ -121,7 +128,10 @@ type Snapshot = {
     reps_max?: number;
     done: { weight: number | null; unit: Unit; reps: number }[];
   }[];
-  recent_workouts: { id: string; session_id: string | null; date: string }[];
+  recent_workouts: { id: string; session_id: string | null; date: string; deload?: boolean }[];
+  weeks?: TrainedWeek[];
+  body_weight?: (BodyWeight & { version: number })[];
+  last_export?: string | null;
   cardio: (CardioRow & { op: string })[];
   steps: { date: string; steps: number; version: number }[];
 };
@@ -140,6 +150,7 @@ const workoutFrom = (row: WorkoutRow): Workout => ({
   weekPlan: row.week_plan,
   feeling: row.feeling,
   note: row.note,
+  deload: row.deload ?? false,
   exercises: row.exercises.map((e) => ({
     id: e.id,
     exerciseId: e.exercise_id,
@@ -167,6 +178,7 @@ const workoutRow = (w: Workout): WorkoutRow => ({
   week_plan: w.weekPlan,
   feeling: w.feeling ?? null,
   note: w.note,
+  deload: w.deload ?? false,
   exercises: w.exercises.map((e) => ({
     id: e.id,
     exercise_id: e.exerciseId,
@@ -236,6 +248,14 @@ export function createGymApi(client: DataClient, alive: () => boolean = () => tr
     async stepsHistory(before,limit=20) {
       return await call('ent_steps_history',{p_before:before ?? null,p_limit:limit}) as GymData['steps'];
     },
+    async setsSince(date) {
+      const rows = (await call('ent_sets_since', { p_from: date })) as (Omit<ExerciseSets, 'exerciseId'> & {
+        exercise_id: string;
+      })[];
+      return rows.map(({ exercise_id, ...row }) => ({ ...row, exerciseId: exercise_id }));
+    },
+    exportAll: () => call('ent_export'),
+    noteExport: () => change('ent_note_export', {}),
     async load() {
       let found = await read();
       // No settings: the account never started, so it has no list either.
@@ -284,6 +304,9 @@ export function createGymApi(client: DataClient, alive: () => boolean = () => tr
         recent: recent_workouts.map(({ session_id, ...done }) => ({ ...done, sessionId: session_id })),
         cardio: cardio.map(({ op, ...row }) => ({ op, entry: cardioFrom(row) })),
         steps,
+        weeks: found.weeks,
+        bodyWeight: found.body_weight,
+        lastExport: found.last_export,
       };
     },
 
@@ -293,6 +316,15 @@ export function createGymApi(client: DataClient, alive: () => boolean = () => tr
         return (await call('ent_save_steps', { p_date: date, p_version: doc.version, p_steps: steps })) as
           | 'saved'
           | 'older';
+      }
+      if (doc.kind === 'weight') {
+        const { date, weight, unit } = doc.body;
+        return (await call('ent_save_body_weight', {
+          p_date: date,
+          p_version: doc.version,
+          p_weight: weight,
+          p_unit: unit,
+        })) as 'saved' | 'older';
       }
       const args = { p_op: doc.op, p_known: doc.known };
       if (doc.kind === 'cardio') await call('ent_save_cardio', { ...args, p_cardio: cardioRow(doc.body) });

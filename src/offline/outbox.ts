@@ -1,16 +1,18 @@
 import { deviceStore } from '@/offline/deviceStore';
+import type { BodyWeight } from '@/gym/types';
 import type { Cardio, Workout } from '@/training/types';
 
 type WorkoutDoc = { correction?: boolean; kind: 'workout'; id: string; body: Workout };
 type CardioDoc = { kind: 'cardio'; id: string; body: Cardio };
 type StepsDoc = { kind: 'steps'; id: string; body: { date: string; steps: number } }; // id = date
+type WeightDoc = { kind: 'weight'; id: string; body: BodyWeight }; // id = date
 
 /**
  * A whole document to be sent; only its newest contents matter. `base` says which copy of the
  * server they were made from: for a workout or cardio its `op`, needed to edit what was read from
- * the server or to continue another phone's workout; for steps the version read.
+ * the server or to continue another phone's workout; for a number of the day the version read.
  */
-export type Doc = ((WorkoutDoc | CardioDoc) & { base?: string }) | (StepsDoc & { base?: number });
+export type Doc = ((WorkoutDoc | CardioDoc) & { base?: string }) | ((StepsDoc | WeightDoc) & { base?: number });
 
 /**
  * `version` counts the puts and `sent` is the last one the server confirmed: what is between them
@@ -18,12 +20,17 @@ export type Doc = ((WorkoutDoc | CardioDoc) & { base?: string }) | (StepsDoc & {
  *
  * Every put of a workout or cardio gets its own `op`. `known` holds the copies the server may have
  * that these contents follow from: the one confirmed or given as base, and each one sent since.
- * The server takes a send only over one of them. Steps are told apart by their `version` instead.
+ * The server takes a send only over one of them. A number of the day is told apart by its `version` instead.
  */
 export type Kept = { version: number; sent: number; refused?: string } & (
   | ((WorkoutDoc | CardioDoc) & { op: string; known: string[] })
   | StepsDoc
+  | WeightDoc
 );
+
+/** The steps or the body weight of a day: one number, where the highest version wins. */
+export const isDaily = <T extends { kind: string }>(doc: T): doc is Extract<T, { kind: 'steps' | 'weight' }> =>
+  doc.kind === 'steps' || doc.kind === 'weight';
 
 export type Sending = {
   send(doc: Kept): Promise<'saved' | 'older'>;
@@ -49,7 +56,10 @@ function inTime<T>(request: Promise<T>): Promise<T> {
 
 /** Enough of the body for the screens and the server not to fail on it. */
 function isBody(kind: unknown, body: unknown): boolean {
-  const value = body as { exercises?: unknown; date?: unknown; seconds?: unknown; steps?: unknown } | null | undefined;
+  const value = body as
+    | { exercises?: unknown; date?: unknown; seconds?: unknown; steps?: unknown; weight?: unknown; unit?: unknown }
+    | null
+    | undefined;
   if (kind === 'workout') {
     const exercises = value?.exercises;
     return (
@@ -59,6 +69,9 @@ function isBody(kind: unknown, body: unknown): boolean {
   }
   if (typeof value?.date !== 'string') return false;
   if (kind === 'cardio') return typeof value.seconds === 'number';
+  if (kind === 'weight') {
+    return (value.weight === null || typeof value.weight === 'number') && (value.unit === 'lb' || value.unit === 'kg');
+  }
   return kind === 'steps' && typeof value.steps === 'number';
 }
 
@@ -96,7 +109,7 @@ globalThis.window?.addEventListener('beforeunload', (event) => {
 });
 
 /** Sending order: the training first. */
-const RANK: Record<Doc['kind'], number> = { workout: 0, cardio: 1, steps: 2 };
+const RANK: Record<Doc['kind'], number> = { workout: 0, cardio: 1, steps: 2, weight: 3 };
 
 /**
  * What one account has written on this phone, one key per document so writing one never rewrites
@@ -129,7 +142,7 @@ export function createOutbox(userId: string, onChange: () => void) {
       typeof doc.sent === 'number' &&
       key === keyOf(doc.kind, doc.id) &&
       isBody(doc.kind, doc.body) &&
-      (doc.kind === 'steps' || isOps(doc));
+      (isDaily(doc) || isOps(doc));
     return sound ? doc : undefined;
   }
 
@@ -162,7 +175,7 @@ export function createOutbox(userId: string, onChange: () => void) {
     // Discarded meanwhile, so nothing is written back.
     if (!kept) return;
     const next: Kept = { ...kept };
-    if (next.kind !== 'steps' && doc.kind !== 'steps') {
+    if (!isDaily(next) && !isDaily(doc)) {
       const at = next.known.indexOf(doc.op);
       // Started over since it left, or a later one is already confirmed.
       if (at < 0) return;
@@ -187,7 +200,7 @@ export function createOutbox(userId: string, onChange: () => void) {
   function refuse(doc: Kept, reason: string) {
     const kept = get(doc.kind, doc.id);
     if (!kept) return;
-    const same = kept.kind !== 'steps' && doc.kind !== 'steps' ? kept.op === doc.op : kept.version === doc.version;
+    const same = !isDaily(kept) && !isDaily(doc) ? kept.op === doc.op : kept.version === doc.version;
     if (same) write({ ...kept, refused: reason });
   }
 
@@ -199,13 +212,13 @@ export function createOutbox(userId: string, onChange: () => void) {
       const doc = get(waiting.kind, waiting.id);
       if (!doc || !isPending(doc)) continue;
       let leaving = doc;
-      if (doc.kind !== 'steps' && !doc.known.includes(doc.op)) {
+      if (!isDaily(doc) && !doc.known.includes(doc.op)) {
         // Before it leaves: if the answer is lost, the server may have it all the same.
         leaving = { ...doc, known: [...doc.known, doc.op] };
         store(leaving);
       }
       try {
-        // Only steps are answered 'older': the server has that day's number or a later one.
+        // Only a number of the day is answered 'older': the server has that day's number or a later one.
         await inTime(send(leaving));
         confirm(leaving);
       } catch (error) {
@@ -242,14 +255,14 @@ export function createOutbox(userId: string, onChange: () => void) {
     const count = typeof found === 'number' ? found : 0;
     const sent = kept?.sent ?? 0;
     // Field by field: `doc` may be a kept one spread into a change, with its old state.
-    if (doc.kind === 'steps') {
+    if (isDaily(doc)) {
       const { kind, id, body, base = 0 } = doc;
       // There is no version to read before writing over a day, so the clock stands in for one.
       const version = Math.max(Date.now(), count + 1, base + 1);
-      return { persisted: write({ kind, id, body, version, sent }) };
+      return { persisted: write({ kind, id, body, version, sent } as Kept) };
     }
     const { kind, id, body, base } = doc;
-    const before = kept && kept.kind !== 'steps' ? kept.known : [];
+    const before = kept && !isDaily(kept) ? kept.known : [];
     const known = base === undefined || before.includes(base) ? before : [...before, base];
     const correction = doc.kind==='workout' && doc.correction ? {correction:true} : {};
     const next = { ...correction, kind, id, body, version: count + 1, sent, op: crypto.randomUUID(), known } as Kept;

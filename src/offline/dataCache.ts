@@ -64,6 +64,8 @@ const isGymData = shape({
   week: shape({}),
   open: listOf(shape({ device: text, op: text, workout })),
   lastTimes: listOf(shape({ exerciseId: text, date: text, measure: text, sets: number, done: listOf(shape(set)) })),
+  weeks: value=>value===undefined || listOf(shape({week:text,deload:flag}))(value),
+  bodyWeight: value=>value===undefined || listOf(shape({date:text,weight:orNull(number),unit,version:number}))(value),
   recent: listOf(shape({ id: text, sessionId: orNull(text), date: text })),
   cardio: listOf(
     shape({
@@ -99,6 +101,8 @@ export type ProgressCache = {
   history?: GymData['open'];
   visits?: import('@/training/progress').Visit[];
   exercise?: { id:string; rows:import('@/gym/types').ExerciseVisit[] };
+  /** Of this week and the one before, when they were read. */
+  sets?: import('@/gym/types').ExerciseSets[];
   cardio?: GymData['cardio'];
   steps?: GymData['steps'];
 };
@@ -109,6 +113,7 @@ const validProgress = shape({
   history: optional(listOf(shape({device:text,op:text,workout}))),
   visits: optional(listOf(shape({...visit,sessionId:orNull(text),weekPlan:listOf(text)}))),
   exercise: optional(shape({id:text,rows:listOf(shape({...visit,measure:text,done:listOf(shape(set))}))})),
+  sets: optional(listOf(shape({id:text,date:text,exerciseId:text,sets:number}))),
   cardio: optional(listOf(shape({op:text,entry:shape({...visit,activity:text,seconds:number,deleted:flag,manual:flag})}))),
   steps: optional(listOf(shape({date:text,steps:number,version:number}))),
 });

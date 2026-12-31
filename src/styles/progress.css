@@ -71,3 +71,24 @@ select.field {
   border-top: 1px solid var(--line);
   gap: 6px;
 }
+.muscles {
+  width: 100%;
+  border-collapse: collapse;
+}
+.muscles th, .muscles td {
+  padding: 8px 0;
+  text-align: right;
+  font-weight: 400;
+}
+.muscles th:first-child {
+  text-align: left;
+}
+.muscles thead th, .muscles td:last-child {
+  color: var(--muted);
+}
+.muscles thead th {
+  font-size: .875rem;
+}
+.muscles tbody tr {
+  border-top: 1px solid var(--line);
+}

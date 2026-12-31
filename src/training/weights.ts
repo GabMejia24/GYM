@@ -18,18 +18,19 @@ export function increment(unit: Unit, isBasic: boolean): number {
   return isBasic ? 2.5 : 1;
 }
 
-/** What each set starts with, going by the last time the exercise was done. */
+/** What each set starts with, going by the last time the exercise was done. With `hold`, for a deload, it never goes up. */
 export function targets(
   plan: Pick<WorkoutExercise, 'sets' | 'repsMin' | 'repsMax'>,
   exercise: Exercise,
   last: LastTime | undefined,
   unit: Unit,
+  hold = false,
 ): { sets: Target[]; raised: boolean } {
   // What was done in another measure says nothing about this one.
   const comparable = last?.measure === exercise.measure ? last : undefined;
   const done = comparable?.done ?? [];
   const top = comparable?.repsMax ?? plan.repsMax;
-  const reachedTop = !!comparable && done.length >= comparable.sets && done.every((set) => set.reps >= top);
+  const reachedTop = !hold && !!comparable && done.length >= comparable.sets && done.every((set) => set.reps >= top);
   let raised = false;
   const sets = Array.from({ length: plan.sets }, (_, i): Target => {
     const before = done[i] ?? done.at(-1);

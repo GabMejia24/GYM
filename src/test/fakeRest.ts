@@ -15,6 +15,7 @@ type Tables = {
   ent_workouts: Row[];
   ent_cardio: Row[];
   ent_steps: Row[];
+  ent_body_weight: Row[];
 };
 type Failure = { code: string; message: string };
 
@@ -59,19 +60,25 @@ function requireKeys(row: Row, keys: string[]) {
 
 const exercisesOf = (workout: Row) => workout.exercises as (Row & { done: Row[] })[];
 
+function mondayOf(date: string) {
+  const day = new Date(`${date}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day.toISOString().slice(0, 10);
+}
+
 /** Finished and not discarded, of the last 14 days. */
 function recentWorkouts(workouts: Row[]) {
   const from = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   return workouts
     .filter((w) => w.finished_at && !w.discarded && String(w.date) >= from)
     .sort(latestFirst)
-    .map(({ id, session_id, date }) => ({ id, session_id, date }));
+    .map(({ id, session_id, date, deload = false }) => ({ id, session_id, date, deload }));
 }
 
 /** For each exercise, the sets of the last finished workout that has any. */
 function lastTimes(workouts: Row[]) {
   const found = new Map<unknown, Row>();
-  for (const workout of workouts.filter((w) => w.finished_at && !w.discarded).sort(latestFirst)) {
+  for (const workout of workouts.filter((w) => w.finished_at && !w.discarded && !w.deload).sort(latestFirst)) {
     for (const exercise of [...exercisesOf(workout)].sort((a, b) => b.done.length - a.done.length)) {
       if (!exercise.done.length || found.has(exercise.exercise_id)) continue;
       const { exercise_id, measure, sets, reps_max } = exercise;
@@ -93,6 +100,7 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
     ent_workouts: [],
     ent_cardio: [],
     ent_steps: [],
+    ent_body_weight: [],
     ...structuredClone(seed),
   };
   const calls: { name: string; args: Row }[] = [];
@@ -163,6 +171,12 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
           .filter((c) => !c.deleted)
           .sort(latestFirst)
           .slice(0, 20),
+        body_weight: tables.ent_body_weight,
+        last_export: settings?.last_export ?? null,
+        weeks: [...new Set(finished().map((w) => mondayOf(String(w.date))))].map((week) => ({
+          week,
+          deload: finished().some((w) => !!w.deload && mondayOf(String(w.date)) === week),
+        })),
         steps: tables.ent_steps.map(({ date, steps, version }) => ({ date, steps, version })),
       });
     },
@@ -181,7 +195,7 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
       if (exercises.length > 30 || exercises.some((e) => e.done.length > 20)) throw refusal('too_many_items');
       if (workout.session_id && !tables.ent_sessions.some((s) => s.id === workout.session_id)) throw refusal('not_found');
       if (exercises.some((e) => !tables.ent_exercises.some((x) => x.id === e.exercise_id))) throw refusal('not_found');
-      const row = { ...workout, device: args.p_device, op: args.p_op };
+      const row = { ...workout, deload: workout.deload ?? found?.deload ?? false, device: args.p_device, op: args.p_op };
       tables.ent_workouts = [...tables.ent_workouts.filter((w) => w !== found), row];
       return 'saved';
     },
@@ -200,6 +214,26 @@ export function createFakeRest(seed: Partial<Tables> = {}) {
       if (found && Number(found.version) >= Number(p_version)) return 'older';
       tables.ent_steps = [...tables.ent_steps.filter((s) => s !== found), { date: p_date, version: p_version, steps: p_steps }];
       return 'saved';
+    },
+    ent_save_body_weight({ p_date, p_version, p_weight, p_unit }) {
+      if (!p_date || !p_version || !p_unit) throw refusal('missing_value');
+      const found = tables.ent_body_weight.find((row) => row.date === p_date);
+      if (found && Number(found.version) >= Number(p_version)) return 'older';
+      const row = { date: p_date, version: p_version, weight: p_weight, unit: p_unit };
+      tables.ent_body_weight = [...tables.ent_body_weight.filter((d) => d !== found), row];
+      return 'saved';
+    },
+    ent_sets_since: ({ p_from }) =>
+      finished()
+        .filter((w) => String(w.date) >= String(p_from))
+        .flatMap((w) =>
+          exercisesOf(w)
+            .filter((e) => e.done.length)
+            .map((e) => ({ id: w.id, date: w.date, exercise_id: e.exercise_id, sets: e.done.length })),
+        ),
+    ent_export: () => ({ format: 'mi-entreno', version: 1, tables: structuredClone(tables) }),
+    ent_note_export() {
+      Object.assign(tables.ent_settings[0]!, { last_export: new Date().toISOString() });
     },
     ent_save_plates({ p_unit, p_bar, p_plates }) {
       const [settings] = tables.ent_settings;

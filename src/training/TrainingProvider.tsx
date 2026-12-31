@@ -9,14 +9,16 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { OpenWorkout } from '@/gym/types';
+import type { BodyWeight, OpenWorkout, Unit } from '@/gym/types';
+import { DUE_FROM, isDeload, readChoice, saveChoice, trainedWeeks, weeksWithoutDeload } from './deload';
 import { rememberWorkout } from './corrections';
-import { completed } from './progress';
+import { completed, monday } from './progress';
 import { loadProgress, saveProgress } from '@/offline/dataCache';
 import { useAccount, useGym } from '@/gym/GymProvider';
 import { deviceId } from '@/offline/deviceStore';
 import { createOutbox, type Doc, isUnsent, type Kept } from '@/offline/outbox';
 import {
+  bodyWeights,
   cardioList,
   isOutdated,
   isPending,
@@ -33,7 +35,7 @@ import {
 import { RestWarning } from '@/training/RestWarning';
 import { dropRest } from '@/training/useRest';
 import type { Cardio, LastTime, Workout } from '@/training/types';
-import { copyWorkout, finish as finished, mergeWorkout, startWorkout } from '@/training/workout';
+import { copyWorkout, finish as finished, localDate, mergeWorkout, startWorkout } from '@/training/workout';
 
 export type Conflict = { doc: Kept; ways: WayOut[] };
 
@@ -79,6 +81,19 @@ type Training = {
   saveCardio: (entry: Cardio, op?:string) => boolean;
   stepsOf: (date: string) => number | null;
   saveSteps: (date: string, steps: number, version?:number) => void;
+  /** By day, the oldest first. */
+  bodyWeight: BodyWeight[];
+  /** Without a weight, the day is deleted. */
+  saveBodyWeight: (date: string, weight: number | null, unit: Unit) => void;
+  /** Whether a workout started for that day is a deload. */
+  deloadOn: (date: string) => boolean;
+  /** The weeks in a row without one, once there are enough to propose it and it is not put off; else 0. */
+  deloadDue: (date: string) => number;
+  /** For the week of that day. */
+  setDeload: (date: string, on: boolean) => void;
+  snoozeDeload: (date: string) => void;
+  /** Tries to send everything, and answers how many documents the server still does not have. */
+  sendAll: () => Promise<number>;
   /** How many documents are waiting to be sent, and since when there has been any (ms); null when none. */
   pending: number;
   pendingSince: number | null;
@@ -121,7 +136,7 @@ const markOf = (doc: Kept) =>
 export function TrainingProvider({ children }: { children: ReactNode }) {
   const { userId, api, ready, readsStarted } = useAccount();
   const gym = useGym();
-  const { open: serverOpen, lastTimes, cardio: serverCardio, steps: serverSteps, readAt, reload } = gym;
+  const { open: serverOpen, lastTimes, cardio: serverCardio, steps: serverSteps, bodyWeight: serverWeight, weeks, readAt, reload } = gym;
   // For the changes, which have to see what there is at the moment of the tap.
   const latest = useRef(gym);
   latest.current = gym;
@@ -193,6 +208,11 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       void reload();
     }
   }, [outbox, api, ready, readsStarted, reload, userId, device, seen, remember]);
+
+  const sendAll = useCallback(async () => {
+    await send();
+    return outbox.list().filter(isUnsent).length;
+  }, [send, outbox]);
 
   const put = useCallback(
     (doc: Doc) => {
@@ -266,11 +286,16 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       const { sessions, exercises, week, settings } = latest.current;
       const session = sessions.find((s) => s.id === sessionId);
       if (!session) return null;
-      const body = startWorkout(session, exercises, week, sessions, settings.restSeconds, new Date(), past);
+      const deload = isDeload(
+        readChoice(userId),
+        trainedWeeks(outbox.list(), latest.current.weeks),
+        past ?? localDate(new Date()),
+      );
+      const body = startWorkout(session, exercises, week, sessions, settings.restSeconds, new Date(), past, deload);
       put({ kind: 'workout', id: body.id, body });
       return body.id;
     },
-    [current, put],
+    [current, put, outbox, userId],
   );
 
   const finish = useCallback((id: string) => update(id, (w) => finished(w, new Date())), [update]);
@@ -301,6 +326,23 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       put({ kind: 'steps', id: date, body: { date, steps }, base });
     },
     [put],
+  );
+
+  const saveBodyWeight = useCallback(
+    (date: string, weight: number | null, unit: Unit) => {
+      const base = latest.current.bodyWeight?.find((day) => day.date === date)?.version ?? 0;
+      put({ kind: 'weight', id: date, body: { date, weight, unit }, base });
+    },
+    [put],
+  );
+
+  const [choice, setChoice] = useState(() => readChoice(userId));
+  const choose = useCallback(
+    (change: Parameters<typeof saveChoice>[1]) => {
+      saveChoice(userId, change);
+      setChoice(readChoice(userId));
+    },
+    [userId],
   );
 
   const retry = useCallback(
@@ -402,7 +444,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
         }
       }
     }
-  }, [docs, serverOpen, serverCardio, serverSteps, readAt, outbox, device, asked, current, readSince, put, reload]);
+  }, [docs, serverOpen, serverCardio, serverSteps, serverWeight, readAt, outbox, device, asked, current, readSince, put, reload]);
 
   useEffect(() => {
     const shownAgain = () => {
@@ -441,7 +483,8 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
   const persisted = !docs.some((doc) => isUnsent(doc) && outbox.onlyInMemory(doc));
 
   const value = useMemo((): Training => {
-    const data = { open: serverOpen, lastTimes, cardio: serverCardio, steps: serverSteps };
+    const data = { open: serverOpen, lastTimes, cardio: serverCardio, steps: serverSteps, bodyWeight: serverWeight };
+    const trained = trainedWeeks(docs, weeks);
     const other = openElsewhere(docs, data, device, readSince);
     const refused = docs.filter((doc) => doc.refused !== undefined);
     return {
@@ -466,6 +509,16 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
         return true;
       },
       cardio: cardioList(docs, data, readSince),
+      bodyWeight: bodyWeights(docs, data, readSince),
+      saveBodyWeight,
+      deloadOn: (date) => isDeload(choice, trained, date),
+      deloadDue(date) {
+        const count = weeksWithoutDeload(trained, date);
+        return count >= DUE_FROM && choice.snoozed !== monday(date) ? count : 0;
+      },
+      setDeload: (date, on) => choose({ week: monday(date), on }),
+      snoozeDeload: (date) => choose({ snoozed: monday(date) }),
+      sendAll,
       stepsOf: (date) => stepsOn(docs, data, date, readSince),
       lastTime: (exerciseId) => lastTimeOf(docs, data, exerciseId, docs.some(d=>isWorkout(d) && d.correction) ? loadProgress(userId).history : undefined),
       start,
@@ -489,7 +542,8 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       persisted,
     };
   }, [
-    missing,userId,correct,resolve,docs, serverOpen, lastTimes, serverCardio, serverSteps, readAt, device, readSince, outbox, put, current, start,
+    missing,userId,correct,resolve,docs, serverOpen, lastTimes, serverCardio, serverSteps, serverWeight, weeks,
+    saveBodyWeight, choice, choose, sendAll, readAt, device, readSince, outbox, put, current, start,
     update, finish, discard, cardioNow, saveCardio, saveSteps, pending, pendingSince, retry, keepApart, discardRefused,
     persisted,
   ]);

@@ -20,7 +20,9 @@ function startOf(now: Date) {
   return now.getTime() === noon ? new Date(noon + 1) : now;
 }
 
-/** `past` is the local day it was done on, for one noted afterwards. */
+export const deloadSets = (sets: number) => Math.ceil(sets / 2);
+
+/** `past` is the local day it was done on, for one noted afterwards. A deload has half the sets, rounded up. */
 export function startWorkout(
   session: Session,
   exercises: Exercise[],
@@ -29,6 +31,7 @@ export function startWorkout(
   usualRest: number,
   now: Date,
   past?: string,
+  deload = false,
 ): Workout {
   const library = new Map(exercises.map((exercise) => [exercise.id, exercise]));
   const counted = new Set(sessions.filter((s) => !s.optional).map((s) => s.id));
@@ -44,10 +47,15 @@ export function startWorkout(
     weekPlan,
     feeling: null,
     note: '',
+    deload,
     exercises: session.items.flatMap((item) => {
       const exercise = library.get(item.exerciseId);
       // Dropped on purpose: without its exercise there is nothing to show or to measure it by.
-      return exercise ? planned(exercise, { ...item, restSeconds: item.restSeconds ?? usualRest }) : [];
+      return exercise ? planned(exercise, {
+            ...item,
+            sets: deload ? deloadSets(item.sets) : item.sets,
+            restSeconds: item.restSeconds ?? usualRest,
+          }) : [];
     }),
   };
 }

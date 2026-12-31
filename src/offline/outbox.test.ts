@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOutbox, type Doc, type Kept } from '@/offline/outbox';
+import { createOutbox, type Doc, isDaily, type Kept } from '@/offline/outbox';
 import { cardio, emptyDevice, refuseToSave, steps, workout } from '@/offline/testData';
 
 beforeEach(() => {
@@ -49,9 +49,9 @@ function server() {
   const send = async (doc: Kept): Promise<'saved' | 'older'> => {
     const key = `${doc.kind}:${doc.id}`;
     const held = rows.get(key);
-    if (doc.kind === 'steps') {
+    if (isDaily(doc)) {
       if (held && held.version >= doc.version) return 'older';
-    } else if (held && held.kind !== 'steps') {
+    } else if (held && !isDaily(held)) {
       if (held.op === doc.op) return 'saved';
       if (!doc.known.includes(held.op)) throw { code: 'P0001', message: 'out_of_date' };
     }
@@ -66,8 +66,8 @@ function server() {
   return { rows, send, unanswered };
 }
 
-const op = (doc: Kept | undefined) => (doc && doc.kind !== 'steps' ? doc.op : undefined);
-const known = (doc: Kept | undefined) => (doc && doc.kind !== 'steps' ? doc.known : undefined);
+const op = (doc: Kept | undefined) => (doc && !isDaily(doc) ? doc.op : undefined);
+const known = (doc: Kept | undefined) => (doc && !isDaily(doc) ? doc.known : undefined);
 
 describe('keeping', () => {
   it('saved before sending', async () => {

@@ -1,5 +1,5 @@
 import type { Workout, DoneSet } from './types';
-import type { Measure } from '@/gym/types';
+import type { Exercise, ExerciseSets, Measure, Muscle } from '@/gym/types';
 import { isPast, localDate } from './workout';
 
 export type Best = Pick<DoneSet,'weight'|'unit'|'reps'> & {exerciseId: string; measure: Measure};
@@ -67,7 +67,7 @@ export function offset(date:string, days:number) {
   return localDate(d);
 }
 
-function monday(date:string) {
+export function monday(date:string) {
   return offset(date,-((new Date(date+'T12:00').getDay()+6)%7));
 }
 
@@ -113,4 +113,28 @@ export function milestones(rows:import('@/gym/types').ExerciseVisit[]) {
     }
     return wins.length ? [{id,date,wins}] : [];
   });
+}
+
+/** The sets done of each exercise. */
+export function countSets(w:Workout):ExerciseSets[] {
+  const found = new Map<string,number>();
+  for (const e of w.exercises) if (e.done.length) found.set(e.exerciseId,(found.get(e.exerciseId) ?? 0)+e.done.length);
+  return [...found].map(([exerciseId,sets])=>({id:w.id,date:w.date,exerciseId,sets}));
+}
+
+/** By the muscle each exercise has now: the sets of the week of `today` and of the one before. */
+export function setsByMuscle(rows:ExerciseSets[],exercises:Exercise[],today:string) {
+  const muscles = new Map(exercises.map(e=>[e.id,e.muscle]));
+  const start = monday(today);
+  const before = offset(start,-7);
+  const next = offset(start,7);
+  const found = new Map<Muscle,{now:number;before:number}>();
+  for (const {date,exerciseId,sets} of rows) {
+    if (date<before || date>=next) continue;
+    const muscle = muscles.get(exerciseId) ?? 'other';
+    const counts = found.get(muscle) ?? {now:0,before:0};
+    counts[date>=start ? 'now' : 'before'] += sets;
+    found.set(muscle,counts);
+  }
+  return [...found].map(([muscle,counts])=>({muscle,...counts})).sort((a,b)=>b.now-a.now || b.before-a.before);
 }

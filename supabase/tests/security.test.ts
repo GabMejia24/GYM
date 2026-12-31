@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fails, insert, publicTables, run, useDb, USER_A, USER_B } from './helpers';
 
 const TABLES = [
+  'ent_body_weight',
   'ent_cardio',
   'ent_exercises',
   'ent_session_items',
@@ -23,8 +24,11 @@ const CALLABLE = [
   'ent_cardio_history',
   'ent_consistency',
   'ent_exercise_history',
+  'ent_export',
   'ent_history',
   'ent_load',
+  'ent_note_export',
+  'ent_save_body_weight',
   'ent_save_cardio',
   'ent_save_exercise',
   'ent_save_plates',
@@ -33,6 +37,7 @@ const CALLABLE = [
   'ent_save_steps',
   'ent_save_workout',
   'ent_set_day',
+  'ent_sets_since',
   'ent_start',
   'ent_steps_history',
 ];
@@ -130,6 +135,7 @@ async function seedUser(db: PGlite, user: string): Promise<Owned> {
     deleted: false,
   });
   await insert(db, 'ent_steps', { ...own, date: '2026-12-01', version: 1, steps: 100 });
+  await insert(db, 'ent_body_weight', { ...own, date: '2026-12-01', version: 1, weight: 180, unit: 'lb' });
   return owned;
 }
 
@@ -146,6 +152,8 @@ const READS: Record<string, () => [string, unknown[]]> = {
   ent_steps_history: () => ['select ent_steps_history(null,20)', []],
   ent_exercise_history: () => ['select ent_exercise_history(null)', []],
   ent_consistency: () => ['select ent_consistency()', []],
+  ent_sets_since: () => ["select ent_sets_since('2026-01-01')", []],
+  ent_export: () => ['select ent_export()', []],
 };
 const LOAD = 'select public.ent_load()::text as data';
 
@@ -198,8 +206,10 @@ const WRITES: Record<string, Call> = {
       }),
     ],
   ],
-  // These two only reach the rows of whoever calls them: there is no id to borrow.
+  // These only reach the rows of whoever calls them: there is no id to borrow.
   ent_save_steps: () => ["select public.ent_save_steps('2026-12-01', 2, 500)", []],
+  ent_save_body_weight: () => ["select public.ent_save_body_weight('2026-12-01', 2, 90, 'kg')", []],
+  ent_note_export: () => ['select public.ent_note_export()', []],
   ent_save_plates: () => ["select public.ent_save_plates('lb', 35, '{45,5}')", []],
 };
 

@@ -17,7 +17,7 @@ export const fullDay=(date:string)=>new Date(date+'T12:00').toLocaleDateString('
 
 function description(w:Workout) {
   const {sets,seconds}=summary(w);
-  return fullDay(w.date)+' · '+formatNumber(sets)+(sets===1?' serie':' series')+(seconds===null?'':' · '+clockText(seconds));
+  return fullDay(w.date)+' · '+formatNumber(sets)+(sets===1?' serie':' series')+(seconds===null?'':' · '+clockText(seconds))+(w.deload?' · Descarga':'');
 }
 
 function Status({history:h}:{history:ReturnType<typeof useHistory>}) {

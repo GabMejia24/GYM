@@ -1,10 +1,10 @@
-import type { FinishedWorkout, GymData } from '@/gym/types';
-import type { Kept } from '@/offline/outbox';
+import type { BodyWeight, FinishedWorkout, GymData } from '@/gym/types';
+import { isDaily, type Kept } from '@/offline/outbox';
 import type { Cardio, LastTime, Workout } from '@/training/types';
 
 // What the screens see, from two sources: the documents kept on this phone and the last reading of the server.
 
-export type Reading = Pick<GymData, 'open' | 'lastTimes' | 'cardio' | 'steps'>;
+export type Reading = Pick<GymData, 'open' | 'lastTimes' | 'cardio' | 'steps' | 'bodyWeight'>;
 
 /** Whether a reading that started after this phone first saw `doc` as it is has arrived. */
 export type ReadSince = (doc: Kept) => boolean;
@@ -14,7 +14,7 @@ type KeptWorkout = Extract<Kept, { kind: 'workout' }>;
 export const isWorkout = (doc: Kept): doc is KeptWorkout => doc.kind === 'workout';
 
 /** Which contents these are: another change gives another one. */
-export const stateOf = (doc: Kept) => String(doc.kind === 'steps' ? doc.version : doc.op);
+export const stateOf = (doc: Kept) => String(isDaily(doc) ? doc.version : doc.op);
 
 export const isPending = (doc: Kept) => doc.refused === undefined && doc.version > doc.sent;
 
@@ -110,9 +110,9 @@ export function waysOut(
 export function finishedWorkouts(docs: Kept[], recent: FinishedWorkout[]): FinishedWorkout[] {
   const found = new Map(recent.map((workout) => [workout.id, workout]));
   for (const { body } of docs.filter(isWorkout)) {
-    const { id, sessionId, date, finishedAt, discarded } = body;
+    const { id, sessionId, date, finishedAt, discarded, deload } = body;
     if (discarded) found.delete(id);
-    if (finishedAt && !discarded) found.set(id, { id, sessionId, date });
+    if (finishedAt && !discarded) found.set(id, { id, sessionId, date, deload });
   }
   return [...found.values()];
 }
@@ -131,8 +131,16 @@ export function stepsOn(docs: Kept[], data: Reading, date: string, readSince: Re
   return data.steps.find((day) => day.date === date)?.steps ?? null;
 }
 
+/** By day, the oldest first, without the deleted ones. */
+export function bodyWeights(docs: Kept[], data: Reading, readSince: ReadSince): BodyWeight[] {
+  const days = new Map((data.bodyWeight ?? []).map(({ date, weight, unit }): [string, BodyWeight] => [date, { date, weight, unit }]));
+  for (const doc of docs) if (doc.kind === 'weight' && !isSettled(doc, readSince)) days.set(doc.id, doc.body);
+  return [...days.values()].filter((day) => day.weight !== null).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /**
- * The last finished workout with sets of the exercise, on the phone or on the server. Within a workout
+ * The last finished workout with sets of the exercise, on the phone or on the server; a deload is none,
+ * on either. Within a workout
  * the choice is the server's: the occurrence with most sets done, then the first.
  */
 export function lastTimeOf(docs: Kept[], data: Reading, exerciseId: string, history?: GymData['open']): LastTime | undefined {
@@ -140,7 +148,7 @@ export function lastTimeOf(docs: Kept[], data: Reading, exerciseId: string, hist
   const merged = new Map(history?.map(r=>[r.workout.id,r.workout]));
   for (const doc of docs.filter(isWorkout)) merged.set(doc.id,doc.body);
   const finished = [...merged.values()]
-    .filter((w) => w.finishedAt && !w.discarded)
+    .filter((w) => w.finishedAt && !w.discarded && !w.deload)
     .sort(newestFirst);
   for (const workout of finished) {
     const [most] = workout.exercises

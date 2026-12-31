@@ -564,6 +564,9 @@ const NOT_STARTED = {
   recent_workouts: [],
   cardio: [],
   steps: [],
+  weeks: [],
+  body_weight: [],
+  last_export: null,
 };
 
 describe('loading', () => {

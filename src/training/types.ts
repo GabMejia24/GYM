@@ -33,6 +33,8 @@ export type Workout = {
   weekPlan: string[];
   feeling: 'low' | 'good' | 'strong' | null;
   note: string;
+  /** Half the sets at the same weight; no last time for the next. Missing in what was kept before there were any. */
+  deload?: boolean;
   exercises: WorkoutExercise[];
 };
 

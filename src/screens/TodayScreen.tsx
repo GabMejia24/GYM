@@ -10,6 +10,7 @@ import { Elsewhere, Forgotten, isForgotten } from '@/screens/openWorkouts';
 import { PastWorkoutSheet } from '@/screens/PastWorkoutSheet';
 import { Screen } from '@/screens/Screen';
 import { dayName } from '@/training/days';
+import { DeloadCard } from '@/training/DeloadCard';
 import { exerciseOf } from '@/training/exerciseOf';
 import { StepsCard } from '@/training/StepsCard';
 import { useTraining } from '@/training/TrainingProvider';
@@ -19,6 +20,7 @@ import { useNow } from '@/training/useNow';
 import { targets, toUnit } from '@/training/weights';
 import {
   checkExercise,
+  deloadSets,
   exerciseUpNext,
   isDone,
   isPast,
@@ -100,6 +102,7 @@ export function TodayScreen() {
         </p>
       )}
       {other && <Elsewhere workout={other} />}
+      {!open && <DeloadCard />}
       {open && forgotten ? (
         <Forgotten workout={open} />
       ) : open || shown ? (
@@ -197,7 +200,7 @@ function useCheck(shown: Session | undefined) {
 
   function check(w: Workout, e: WorkoutExercise) {
     const exercise = exerciseOf(exercises, e);
-    const { sets } = targets(e, exercise, lastTime(exercise.id), settings.unit);
+    const { sets } = targets(e, exercise, lastTime(exercise.id), settings.unit, w.deload);
     // With no weight where one is needed, there are no sets to make up.
     const unknown =
       needsWeight(exercise) &&
@@ -245,7 +248,10 @@ type CardProps = {
 /** The exercises of an open workout are its own, which an edit of the routine does not change. */
 function SessionCard({ workout, session, weekday, again, onChoose, onToggle, shownAt }: CardProps) {
   const { exercises, settings } = useGym();
-  const { start, lastTime } = useTraining();
+  const { start, lastTime, deloadOn } = useTraining();
+  const finished = useFinished();
+  const today = localDate(useToday());
+  const deload = workout ? !!workout.deload : deloadOn(today);
   const doneToday = useDoneToday(session?.id ?? '');
   const navigate = useNavigate();
   const counted = workout?.exercises.filter((e) => !e.skipped) ?? [];
@@ -254,12 +260,15 @@ function SessionCard({ workout, session, weekday, again, onChoose, onToggle, sho
   // What was completed today, going by what is on the phone or by the last time of the exercise.
   const wasDone = (id: string) => {
     const last = lastTime(id);
-    return doneToday.has(id) || (last?.date === localDate(new Date()) && last.done.length >= last.sets);
+    // A deload is no last time, so once sent only its session is known.
+    const light = finished.some((w) => w.deload && w.date === today && w.sessionId === session?.id);
+    return light || doneToday.has(id) || (last?.date === today && last.done.length >= last.sets);
   };
   // Without the items of a missing exercise, as a workout started from them is.
   const planned = (session?.items ?? []).flatMap((item) => {
     const exercise = exercises.find((e) => e.id === item.exerciseId);
-    return exercise ? [{ exercise, plan: item, performed: undefined }] : [];
+    const sets = deload ? deloadSets(item.sets) : item.sets;
+    return exercise ? [{ exercise, plan: { ...item, sets }, performed: undefined }] : [];
   });
   const rows = workout
     ? workout.exercises.map((e) => ({
@@ -276,7 +285,8 @@ function SessionCard({ workout, session, weekday, again, onChoose, onToggle, sho
         <h2 className="name">{workout?.sessionName ?? session!.name}</h2>
         {workout ? (
           <span className="muted">
-            {isPast(workout) && `${dayName(workout.date, new Date())} · `}Sin terminar
+            {isPast(workout) && `${dayName(workout.date, new Date())} · `}
+            {workout.deload && 'Descarga · '}Sin terminar
           </span>
         ) : (
           session!.optional && <span className="muted">Opcional</span>
@@ -289,6 +299,7 @@ function SessionCard({ workout, session, weekday, again, onChoose, onToggle, sho
             <ExerciseRow
               key={place}
               {...row}
+              hold={deload}
               next={!!row.performed && row.performed.id === next}
               finished={!workout && again ? wasDone(row.exercise.id) : undefined}
               onToggle={(at) => onToggle(place, at)}
@@ -343,6 +354,8 @@ type RowProps = {
   plan: { sets: number; repsMin: number; repsMax: number; restSeconds: number | null };
   /** As it is in the open workout. */
   performed?: WorkoutExercise;
+  /** In a deload the weight never goes up. */
+  hold: boolean;
   next?: boolean;
   /** With today's session finished there is no check: only whether it was done. */
   finished?: boolean;
@@ -350,7 +363,7 @@ type RowProps = {
   onToggle: (at: number) => void;
 };
 
-function ExerciseRow({ exercise, plan, performed, next, finished, onToggle }: RowProps) {
+function ExerciseRow({ exercise, plan, performed, hold, next, finished, onToggle }: RowProps) {
   const done = finished ?? (!!performed && isDone(performed));
   const sets = performed?.done.length ?? 0;
   // Completed by its sets: unchecking would have nothing to take back, so it opens in training.
@@ -366,7 +379,7 @@ function ExerciseRow({ exercise, plan, performed, next, finished, onToggle }: Ro
           {performed?.skipped ? ' · saltado' : !done && sets > 0 && ` · ${sets} de ${plan.sets} hechas`}
         </small>
       </span>
-      <Load exercise={exercise} plan={plan} performed={performed} />
+      <Load exercise={exercise} plan={plan} performed={performed} hold={hold} />
     </>
   );
 
@@ -407,12 +420,12 @@ function ExerciseRow({ exercise, plan, performed, next, finished, onToggle }: Ro
 }
 
 /** The weight of its last set, or the one the first will start with, going by the last time. */
-function Load({ exercise, plan, performed }: Pick<RowProps, 'exercise' | 'plan' | 'performed'>) {
+function Load({ exercise, plan, performed, hold }: Pick<RowProps, 'exercise' | 'plan' | 'performed' | 'hold'>) {
   const { settings } = useGym();
   const { lastTime } = useTraining();
   const last = lastTime(exercise.id);
   const set = performed?.done.at(-1);
-  const target = targets(plan, exercise, last, settings.unit);
+  const target = targets(plan, exercise, last, settings.unit, hold);
   const noted = set && set.weight !== null ? toUnit(set.weight, set.unit, settings.unit) : null;
   const weight = set ? noted : target.sets[0]!.weight;
   // With the body alone, no weight is nothing to say.

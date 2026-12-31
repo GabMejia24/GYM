@@ -39,7 +39,7 @@ function describe({ doc, ways }: Conflict, persisted: boolean): string {
   const what =
     doc.kind === 'workout'
       ? `el entreno de ${doc.body.sessionName} del ${dayOf(doc.body.date)}`
-      : `${doc.kind === 'cardio' ? 'el cardio' : 'los pasos'} del ${dayOf(doc.body.date)}`;
+      : `${{ cardio: 'el cardio', steps: 'los pasos', weight: 'el peso corporal' }[doc.kind]} del ${dayOf(doc.body.date)}`;
   const What = what[0]!.toUpperCase() + what.slice(1);
   // Not said of what closing the app would take with it.
   const stays = persisted ? ' Sigue en este teléfono.' : '';

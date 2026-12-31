@@ -52,7 +52,16 @@ export type Week = Partial<Record<1 | 2 | 3 | 4 | 5 | 6 | 7, string>>;
 export type OpenWorkout = { device: string; op: string; workout: Workout };
 
 /** A finished workout, as much of it as marking its day needs. */
-export type FinishedWorkout = { id: string; sessionId: string | null; date: string };
+export type FinishedWorkout = { id: string; sessionId: string | null; date: string; deload?: boolean };
+
+/** What the scales said on a day; no weight is a deleted day. */
+export type BodyWeight = { date: string; weight: number | null; unit: Unit };
+
+/** A week with some finished workout, by its Monday. */
+export type TrainedWeek = { week: string; deload: boolean };
+
+/** The sets done of an exercise in a finished workout. */
+export type ExerciseSets = { id: string; date: string; exerciseId: string; sets: number };
 
 export type ExerciseVisit = Pick<Workout,'id'|'date'|'startedAt'> & {
   measure: Measure;
@@ -80,6 +89,11 @@ export type GymData = {
   cardio: { op: string; entry: Cardio }[];
   /** `version` is the one a new number for that day has to be above. */
   steps: { date: string; steps: number; version: number }[];
+  // These three are missing in a copy cached before they were read.
+  weeks?: TrainedWeek[];
+  bodyWeight?: (BodyWeight & { version: number })[];
+  /** When the last backup was made. */
+  lastExport?: string | null;
 };
 
 export type Result = { ok: true } | { ok: false; message: string };

@@ -177,7 +177,7 @@ function Training({ workout, draft:pendingNote, lost, onKept }: TrainingProps) {
   const { unit } = settings;
   const last = lastTime(exercise.id);
   const comparable = last?.measure === exercise.measure ? last : undefined;
-  const plan = targets(current, exercise, last, unit);
+  const plan = targets(current, exercise, last, unit, workout.deload);
   const draft = state.drafts[current.id] ?? {};
   const pending = takesSets(current);
   const next = nextExercise(workout, current.id);
@@ -273,7 +273,7 @@ function Training({ workout, draft:pendingNote, lost, onKept }: TrainingProps) {
     const kept = change((w) => {
       const found = w.exercises.find((e) => e.id === id);
       if (!found || !takesSets(found)) return w;
-      const values = valuesFor(found, targets(found, exercise, last, unit).sets, unit, typed, found.done.length);
+      const values = valuesFor(found, targets(found, exercise, last, unit, w.deload).sets, unit, typed, found.done.length);
       const weight = readWeight(values.weight, exercise);
       if ('field' in weight) return ((wrong = weight), w);
       const reps = readReps(values.reps, found.measure);

@@ -3,7 +3,8 @@ import { useAccount, useGym } from '@/gym/GymProvider';
 import { loadProgress, saveProgress, type ProgressCache } from '@/offline/dataCache';
 import { useTraining } from './TrainingProvider';
 import { isWorkout } from './documents';
-import { chronological, completed } from './progress';
+import { chronological, completed, countSets, monday, offset } from './progress';
+import { localDate } from './workout';
 import type { ExerciseVisit } from '@/gym/types';
 
 export function useProgress(id:string) {
@@ -17,9 +18,10 @@ export function useProgress(id:string) {
     setCache(loadProgress(userId));
     async function refresh() {
       if (!await ready()) throw Error();
-      const [visits,rows] = await Promise.all([api.consistency(),id ? api.exerciseHistory(id) : []]);
+      const from = offset(monday(localDate(new Date())),-7);
+      const [visits,rows,sets] = await Promise.all([api.consistency(),id ? api.exerciseHistory(id) : [],api.setsSince(from)]);
       if (!active) return;
-      const patch:ProgressCache = id ? {visits,exercise:{id,rows}} : {visits};
+      const patch:ProgressCache = id ? {visits,sets,exercise:{id,rows}} : {visits,sets};
       saveProgress(userId,patch);
       setCache(loadProgress(userId));
       setFailed(false);
@@ -33,6 +35,9 @@ export function useProgress(id:string) {
   const copy = cache.exercise?.id===id ? cache.exercise.rows : undefined;
   const rows:ExerciseVisit[] = [...(copy ?? [])];
   const pending = local.filter(isWorkout).map(doc=>doc.body);
+  const here = new Set(pending.map(w=>w.id));
+  const sets = [...(cache.sets ?? fallback.flatMap(countSets)).filter(r=>!here.has(r.id)),
+    ...pending.filter(completed).flatMap(countSets)];
   // When an exercise has no chart cached, saved history can still supply its visible points.
   for (const w of [...(copy ? [] : fallback),...pending]) {
     visits.delete(w.id);
@@ -45,5 +50,5 @@ export function useProgress(id:string) {
         done:slots.filter(e=>e.measure===measure).flatMap(e=>e.done)});
     }
   }
-  return {visits:[...visits.values()],rows:rows.sort(chronological),failed,copied:!!cache.visits && (!id || !!copy)};
+  return {sets,visits:[...visits.values()],rows:rows.sort(chronological),failed,copied:!!cache.visits && (!id || !!copy)};
 }

@@ -6,10 +6,11 @@ type Props = {
   onChange: (value: string) => void;
   problem: string;
   ref: Ref<HTMLInputElement>;
+  decimal?: boolean;
 };
 
 /** A large field for one number, with the number pad. */
-export function NumberField({ label, value, onChange, problem, ref }: Props) {
+export function NumberField({ label, value, onChange, problem, ref, decimal = false }: Props) {
   const message = useId();
   return (
     <>
@@ -17,7 +18,7 @@ export function NumberField({ label, value, onChange, problem, ref }: Props) {
         <span>{label}</span>
         <input
           ref={ref}
-          inputMode="numeric"
+          inputMode={decimal ? 'decimal' : 'numeric'}
           autoComplete="off"
           placeholder="0"
           value={value}

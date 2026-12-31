@@ -180,7 +180,7 @@ describe('ent_save_workout', () => {
       ],
     });
     const op = await save(document);
-    expect((await load()).open_workouts).toEqual([{ ...document, device: PHONE, op }]);
+    expect((await load()).open_workouts).toEqual([{ ...document, deload: false, device: PHONE, op }]);
   });
 
   it('answers saved to the repeat of a send whose answer was lost, writing nothing', async () => {
@@ -201,7 +201,7 @@ describe('ent_save_workout', () => {
     // The phone never heard of `lost`, but it knows it sent it.
     const next = { ...document, exercises: [{ ...planned, done: [...planned.done, set()] }] };
     const op = await save(next, [first, lost]);
-    expect((await load()).open_workouts).toEqual([{ ...next, device: PHONE, op }]);
+    expect((await load()).open_workouts).toEqual([{ ...next, deload: false, device: PHONE, op }]);
   });
 
   it('refuses a late old send after a newer one, changing nothing', async () => {
@@ -230,7 +230,7 @@ describe('ent_save_workout', () => {
     // Reordered, one set removed and one exercise gone.
     const next = { ...document, exercises: [exercise(own.squat), { ...first, done: [kept] }] };
     const op = await save(next, [read]);
-    expect((await load()).open_workouts).toEqual([{ ...next, device: PHONE, op }]);
+    expect((await load()).open_workouts).toEqual([{ ...next, deload: false, device: PHONE, op }]);
     expect(await count('ent_workout_exercises')).toBe(2);
     expect(await count('ent_sets')).toBe(2);
   });
@@ -516,7 +516,7 @@ describe('recent workouts', () => {
     await save(await on(0, 14, { finished_at: null }));
     await saveOfB(await on(0, 15, { session_id: other.session, exercises: [exercise(other.row)] }));
     expect((await load()).recent_workouts).toEqual(
-      [ahead, late, oldest, early].map(({ id, session_id, date }) => ({ id, session_id, date })),
+      [ahead, late, oldest, early].map(({ id, session_id, date }) => ({ id, session_id, date, deload: false })),
     );
   });
 
@@ -827,7 +827,7 @@ describe('the published app', () => {
     const { data } = context();
     const loaded = await load();
     expect(Object.keys(loaded).sort()).toEqual(
-      ['bests', 'cardio', 'exercises', 'last_times', 'open_workouts', 'recent_workouts', 'sessions', 'settings', 'steps', 'week'].sort(),
+      ['bests', 'body_weight', 'cardio', 'exercises', 'last_export', 'last_times', 'open_workouts', 'recent_workouts', 'sessions', 'settings', 'steps', 'week', 'weeks'].sort(),
     );
     expect(loaded.settings).toMatchObject({ unit: 'lb', rest_seconds: 90 });
     expect(loaded.exercises).toHaveLength(4);
