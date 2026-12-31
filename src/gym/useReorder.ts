@@ -73,9 +73,13 @@ function followPress(
   let scrolledAt: number | undefined;
   let carry = 0;
 
+  // A row moved by a transform may measure a hair more or less than it did in its place.
+  const sameHeight = (r: HTMLElement, i: number) =>
+    !boxes || Math.abs(r.getBoundingClientRect().height - boxes[i]!.height) < 1;
   const intact = () =>
-    list.isConnected && list.children.length === rows.length && rows.every((r, i) => list.children[i] === r &&
-      (!boxes || r.getBoundingClientRect().height === boxes[i]?.height));
+    list.isConnected &&
+    list.children.length === rows.length &&
+    rows.every((r, i) => list.children[i] === r && sameHeight(r, i));
 
   function follow() {
     const box = boxes![from]!;

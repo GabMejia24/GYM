@@ -141,6 +141,25 @@ describe('useReorder', () => {
     }
   });
 
+  it('is not put off by a hair of difference in the height of a moved row, but is by a real one', async () => {
+    const { rows, places } = stack([61, 84]);
+    for (const [change, dropped] of [
+      [0.00002, true],
+      [20, false],
+    ] as const) {
+      const { onMove, unmount } = setup(rows, places);
+      press('b', 100);
+      await wait(400);
+      // As a browser measures it once a transform has moved it.
+      layOut({ ...places, b: [61, 84 + change] });
+      moveTo(10);
+      moveTo(5);
+      release();
+      expect(onMove.mock.calls).toEqual(dropped ? [[1, 0]] : []);
+      unmount();
+    }
+  });
+
   it('lifts a row only after 400 ms', async () => {
     setup();
     press('a', 25);
