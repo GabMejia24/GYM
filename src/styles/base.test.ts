@@ -105,8 +105,8 @@ describe('base styles', () => {
     expect(rule('body')).toContain('color-scheme: dark');
   });
 
-  it.each(['.button', '.logo i'])('draws %s over red with --on-seal', (selector) => {
-    expect(rule(selector)).toMatch(/(?:color|background): var\(--on-seal\);/);
+  it.each(['.button', '.logo rect'])('draws %s over red with --on-seal', (selector) => {
+    expect(rule(selector)).toMatch(/(?:color|fill): var\(--on-seal\);/);
   });
 
   it('gives the round header button a target of at least 44px', () => {

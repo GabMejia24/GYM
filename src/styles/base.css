@@ -189,11 +189,7 @@ h1:focus-visible {
 }
 
 .logo {
-  display: grid;
-  grid-template-columns: repeat(3, 16px);
-  grid-auto-rows: 16px;
-  place-content: center;
-  gap: 5px;
+  display: block;
   width: 92px;
   height: 92px;
   margin: 0 auto;
@@ -202,14 +198,8 @@ h1:focus-visible {
   box-shadow: var(--shadow-logo);
 }
 
-.logo i {
-  border-radius: 5px;
-  background: var(--on-seal);
-}
-
-/* The last square of each row is still to be done. */
-.logo i:nth-child(3n) {
-  opacity: 0.5;
+.logo rect {
+  fill: var(--on-seal);
 }
 
 .entry h1 {

@@ -1,11 +1,19 @@
-// Writes the PWA icons to public/: the app logo, three rows of three white squares on seal red.
+// Writes the PWA icons to public/: the app logo, a white dumbbell on seal red.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 
 const SEAL = [0xd6, 0x33, 0x1f];
 const WHITE = [255, 255, 255];
-// White at half opacity over the red.
-const FADED = SEAL.map((value) => Math.round((value + 255) / 2));
+// The dumbbell lying flat, on a 512px icon centred on (0, 0): [centre x, width, height, radius].
+// The same shapes are drawn in src/auth/EntryLayout.tsx.
+const BELL = [
+  [0, 212, 34, 0],
+  ...[-1, 1].flatMap((side) => [
+    [side * 89, 50, 212, 18],
+    [side * 147, 46, 144, 17],
+    [side * 180, 40, 34, 12],
+  ]),
+];
 const SAMPLES = 4; // supersampling per axis, for smooth edges
 
 function chunk(type, data) {
@@ -25,24 +33,18 @@ function inRounded(x, y, cx, cy, width, height, radius) {
 }
 
 /**
- * The app logo; the last square of each row is half faded. `grid` is the width of the
- * squares as a fraction of the icon, and `corner` the background radius (0 for full bleed).
+ * The app logo. `scale` is the size of the dumbbell (1 = as in the sign-in screen), and
+ * `corner` the background radius as a fraction of the icon (0 for full bleed).
  */
-function png(size, grid, corner) {
+function png(size, scale, corner) {
   const center = size / 2;
-  // Proportions of the 92px logo in the sign-in screen: 16px squares, 5px gaps, 5px corners.
-  const unit = (size * grid) / 58;
-  const squares = [-1, 0, 1].flatMap((row) =>
-    [-1, 0, 1].map((column) => ({
-      x: center + column * 21 * unit,
-      y: center + row * 21 * unit,
-      color: column === 1 ? FADED : WHITE,
-    })),
-  );
+  // Turns the point 45 degrees instead of the dumbbell, so its parts stay upright.
+  const turn = (512 / size / scale) * Math.SQRT1_2;
   const sample = (x, y) => {
     if (!inRounded(x, y, center, center, size, size, size * corner)) return null;
-    const square = squares.find((s) => inRounded(x, y, s.x, s.y, 16 * unit, 16 * unit, 5 * unit));
-    return square ? square.color : SEAL;
+    const u = (x - center - (y - center)) * turn;
+    const v = (x - center + (y - center)) * turn;
+    return BELL.some(([cx, ...shape]) => inRounded(u, v, cx, 0, ...shape)) ? WHITE : SEAL;
   };
 
   const stride = 1 + size * 4; // each row starts with a filter byte (0 = none)
@@ -81,9 +83,9 @@ function png(size, grid, corner) {
 
 const out = new URL('../public/', import.meta.url);
 mkdirSync(out, { recursive: true });
-writeFileSync(new URL('icon-192.png', out), png(192, 58 / 92, 24 / 92));
-writeFileSync(new URL('icon-512.png', out), png(512, 58 / 92, 24 / 92));
-// Maskable: full bleed, with the squares inside the central safe zone (a circle of radius 0.4).
-writeFileSync(new URL('icon-maskable-512.png', out), png(512, 0.54, 0));
+writeFileSync(new URL('icon-192.png', out), png(192, 1, 24 / 92));
+writeFileSync(new URL('icon-512.png', out), png(512, 1, 24 / 92));
+// Maskable: full bleed, with the dumbbell inside the central safe zone (a circle of radius 0.4).
+writeFileSync(new URL('icon-maskable-512.png', out), png(512, 0.9, 0));
 // iOS rounds the corners itself.
-writeFileSync(new URL('apple-touch-icon.png', out), png(180, 58 / 92, 0));
+writeFileSync(new URL('apple-touch-icon.png', out), png(180, 1, 0));
